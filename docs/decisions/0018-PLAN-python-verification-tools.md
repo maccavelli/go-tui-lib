@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: complete
 date: 2026-10-14
 associated-madr: "0018-MADR-python-verification-tools.md"
 ---
@@ -587,3 +587,18 @@ it ("approved", then "proceed").
   `tools.verify scan`: "clean (5 pattern(s))".
 * **Close-out:** this PLAN becomes `complete` once CI is green on the
   pushed tree, which is the owner's to push.
+
+#### The push, CI and the close-out
+
+* The owner committed this step as `e2a904b` and pushed `main`. CI run
+  `38921099237` on `e2a904b` concluded `success`, every job: `modules`,
+  `gates`, and `test` on `ubuntu-24.04`, `macos-15` and `windows-2025`.
+  In `gates`, the verification tools step printed "Python 3.12.3" and
+  "Ran 62 tests", OK.
+* Every item under Verification still holds, now with Step 7's tests:
+  "Ran 62 tests", OK, on macOS, the Linux host, the Windows host and CI's
+  3.12; Step 7's seven mutations are killed; `scan` is clean; CI is green.
+* **Found, not decided here.** `release-check` took 1131s of the Windows
+  host's 1618s run, and which of its parts is slow there was not
+  measured. It needs a record of its own if it is to be acted on.
+* **This PLAN is `complete`,** and its `docs/README.md` row says so.
