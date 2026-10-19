@@ -71,6 +71,8 @@ of its own.
 | `Dispatcher`, `Outcome`, `Resolved` | the key matcher, what it made of a message, what a sequence resolves to | `keymap` |
 | `Matcher`, `Match`, `Score`, `Grade`, `Range`, `Ranked`, `CellRange`, `CaseMode`, `Normalizer` | a compiled fuzzy query, a match with its byte ranges, its grade and value, the grades, a byte range on cluster boundaries, a ranked item, a range in cells, letter-case handling, a rune-mapping hook ([0008-MADR](decisions/0008-MADR-command-palette.md) §2, A2, A3) | `fuzzy` |
 | `Index`, `IndexOption` | the trigram index that narrows a large candidate set before scoring, and its options ([0008-MADR](decisions/0008-MADR-command-palette.md) §3, A2, A3) | `fuzzy` |
+| `Provider`, `Input`, `Hit`, `Availability`, `Grouping` | a source of palette hits, the query it searches for, one result, where a provider is offered (a when expression at open), how results are ordered ([0008-MADR](decisions/0008-MADR-command-palette.md) §4, A2, A3) | `palette` |
+| `Discoverer`, `Starter`, `Stopper`, `Prefixed`, `Debouncer` | a provider's optional capabilities: hits for an empty query, a start before its first search, a stop when the palette closes, a prefix of its own, a delay until typing pauses ([0008-MADR](decisions/0008-MADR-command-palette.md) §4) | `palette` |
 | `CommandConsumer`, `CommandMsg` | a pane or overlay that runs some matched commands itself, and the matched command it is sent ([0008-MADR](decisions/0008-MADR-command-palette.md) A3 item 1) | `workspace` |
 
 ## Names the planned records must not take

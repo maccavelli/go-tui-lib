@@ -842,8 +842,9 @@ owner's, and each item they decide gives the recommendation.
     input's cursor into the overlay.
 13. **The leak check** (Confirmation). A cancelled search, and a closed
     picker, leave no goroutine: `testing/synctest.Test` fails otherwise,
-    and the `goroutineleak` profile, taken at the bubble's end, reports
-    none.
+    ~~and the `goroutineleak` profile, taken at the bubble's end, reports
+    none.~~ *Corrected by A5 (2026-10-18):* the profile cannot see a
+    goroutine inside a bubble, so it is taken in a test outside one.
 14. **Release.** `fuzzy`, `palette`, and the `workspace` and `glyph`
     additions ship together as `v0.13.0`. Every change is an addition, so
     `scripts/apicheck.allow` stays empty.
@@ -913,6 +914,45 @@ Found in Step 3 (its D1). The Context's "`Method` has `StringWidth` and
    with `Method.StringWidth`.
 2. **Where the palette cuts a highlighted row:** open. Step 6 does not
    start until it is decided, by an amendment of this item.
+
+### A5 (2026-10-18): the `goroutineleak` profile is blind inside a synctest bubble
+
+*Status: accepted (2026-10-18),* the owner's choice ("option 1").
+Found in [0008-PLAN-command-palette.md](0008-PLAN-command-palette.md)
+Step 5 (its D2). It corrects A3 item 13, and adds to A3's fact on
+`runtime/pprof` and `testing/synctest`.
+
+**Found.**
+
+1. **The profile reports no goroutine blocked inside a bubble.** On Go
+   1.27.2, a goroutine blocked in a synctest bubble waits with a durable
+   reason, such as `waitReasonSynctestChanReceive` ("chan receive
+   (durable)"). The leak detector's `isMaybeRunnable`
+   (`runtime/mgc.go`, ending at line 1198) lists the ordinary channel,
+   select and sync reasons, and returns `true` for any other, so a
+   durably blocked goroutine always counts as maybe runnable and is never
+   reported.
+2. **Measured.** In a scratch module outside the repository, one goroutine
+   blocked on a channel nothing else can reach is reported outside a
+   bubble ("goroutineleak profile: total 1") and not inside one ("total
+   0"). In Step 5, with the palette's drain made to ignore a cancelled
+   search, three drain goroutines were left blocked: `synctest.Test`
+   failed ("deadlock: main bubble goroutine has exited but blocked
+   goroutines remain"), and the profile, taken in the bubble, read "total
+   0".
+
+**Decided.**
+
+1. **`synctest.Test` is the leak check inside a bubble.** It fails when a
+   goroutine of the bubble is left blocked, and a mutation that leaks has
+   been seen to make it fail.
+2. **The profile is taken in a test outside any bubble,** on the real
+   clock: the engine runs a search, the next keystroke cancels it, the
+   picker closes, and once the palette's goroutines have had time to end,
+   the profile must hold none of them. The same leaking mutation must make
+   that test fail too.
+3. **Not chosen:** synctest alone, which leaves nothing checking leaks
+   outside a bubble.
 
 ## More Information
 

@@ -16,6 +16,7 @@ import (
 	"github.com/maccavelli/go-tui-lib/keymap"
 	"github.com/maccavelli/go-tui-lib/launch"
 	"github.com/maccavelli/go-tui-lib/layout"
+	"github.com/maccavelli/go-tui-lib/palette"
 	"github.com/maccavelli/go-tui-lib/termcap"
 	"github.com/maccavelli/go-tui-lib/termsvc"
 	"github.com/maccavelli/go-tui-lib/theme"
@@ -53,6 +54,7 @@ var enums = map[string]func(int64) any{
 	"layout.Axis":           as[layout.Axis],
 	"layout.SizeKind":       as[layout.SizeKind],
 	"layout.Span":           as[layout.Span],
+	"palette.Grouping":      as[palette.Grouping],
 	"termcap.Brand":         as[termcap.Brand],
 	"termcap.Disposition":   as[termcap.Disposition],
 	"termcap.Editor":        as[termcap.Editor],

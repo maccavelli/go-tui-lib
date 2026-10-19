@@ -306,8 +306,11 @@ and this repository's `workspace`, `command`, `when`, `keymap`, `theme`,
     finish;
   * **leaks:** after a search is cancelled, and after the picker closes,
     `synctest.Test` returns, so no goroutine of the bubble is left
-    blocked; the `goroutineleak` profile, taken at the bubble's end,
-    reports none;
+    blocked; ~~the `goroutineleak` profile, taken at the bubble's end,
+    reports none;~~ *2026-10-18 (D2, MADR A5):* the profile cannot see a
+    goroutine in a bubble, so a test outside any bubble, on the real
+    clock, cancels a search and closes the picker, and the profile then
+    holds no goroutine of the palette;
   * availability follows `when` expressions against the context at open,
     a prefix restricts the query to its provider, and `?` lists the
     prefixes;
@@ -743,3 +746,141 @@ at Step 9, with the index's.
   `release-check` clean (240 tracked files on macOS; 242 on the hosts,
   whose copies' index tracks the two new files).
 * **Docs:** `docs/glossary.md` gains `Index` and `IndexOption` under `fuzzy`.
+
+### Step 5: `palette`, the engine
+
+*2026-10-18.* The owner approved ("committed, proceed") after `5999a38`.
+
+#### Deviations
+
+* **D2 (2026-10-18): the `goroutineleak` profile is blind inside a
+  synctest bubble.** The step's leak test took the profile in the bubble,
+  as written. With the drain made to ignore a cancelled search, three
+  drain goroutines were left blocked: `synctest.Test` failed ("deadlock:
+  main bubble goroutine has exited but blocked goroutines remain"), and
+  the profile read "goroutineleak profile: total 0". A probe in a scratch
+  module outside the repository gave "total 1" for one goroutine blocked
+  on an unreachable channel outside a bubble, and "total 0" inside one.
+  The cause is the runtime's: a goroutine blocked in a bubble waits with a
+  durable reason, which the leak detector's `isMaybeRunnable`
+  (`runtime/mgc.go`) does not list and counts as maybe runnable. (A first
+  probe that seemed to see the leak in a bubble ran after the outside
+  case, and saw that case's goroutine; run alone, it read "total 0".)
+  * **Decision** (the owner, "option 1"): `synctest.Test` stays the leak
+    check in the bubble, and the profile is taken in a test outside any
+    bubble, on the real clock; the leaking mutation must make both fail.
+    [0008-MADR-command-palette.md](0008-MADR-command-palette.md) gains A5,
+    and A3 item 13 is struck through and points to it.
+  * **Files:** none added to the step; the test is in
+    `palette/engine_test.go`.
+
+#### What was built
+
+* **`palette/provider.go`:** `Provider` (`Name`, `Search(ctx, Input,
+  yield)`), and the optional `Discoverer`, `Starter`, `Stopper`,
+  `Prefixed` and `Debouncer`; `Input` (`Text`, `Matcher`,
+  `WhenContext`); `Hit`, with A3's fields (`Ranges`, `Command`,
+  `Params`, `Run func(jsontext.Value) tea.Cmd`); `Availability`.
+* **`palette/options.go`:** `Option`, opaque; `WithLimit` (default
+  `DefaultLimit`, 200; below 1 is the default), `WithLogger` and
+  `WithGrouping`; `Grouping` (`ByScore`, `ByProvider`; tokens `score`,
+  `provider`) through `internal/enum`. `WithGrouping` is here, not in
+  Step 6, because the engine orders the results by it.
+* **`palette/engine.go`,** unexported, for Step 6's `Picker`:
+  * `register` reads a provider's prefix and debounce once, and parses its
+    `When`; `begin(wc)` decides availability at open; `end` cancels the
+    opening's context and calls `Stop` on each available `Stopper`.
+  * `query(text)` starts a generation: it cancels the last one's context,
+    compiles one `fuzzy.Matcher`, takes the longest available prefix that
+    matches (its spaces trimmed), and starts each provider in scope in a
+    goroutine, or after its debounce through a command that a cancel
+    ends. An empty query asks only the `Discoverer`s. A query of `?` alone
+    lists the available prefixes when there is one, and is searched as
+    any query when there is none.
+  * `drain` waits for the first event, then takes what arrives within one
+    16 ms frame, up to 64 hits, or until the pending providers are done; a
+    cancelled search sends nothing. `update` drops a batch or a debounce
+    start of an earlier generation, merges the rest, and returns the next
+    drain while a provider is pending.
+  * `merge` sanitises `Text`, `Group`, `Help`, `Hint` and `Disabled`
+    with `sanitize.Line` (A3 item 9), as it does each provider's name at
+    `register`; fills an empty `Group` with the provider's name, and an
+    empty `ID` with the provider's name and the text; keeps the better
+    score of two hits with one ID; and keeps the best `WithLimit`. The
+    order is total: grade, value, shorter text, provider, then the
+    provider's own order; for an empty query, the providers' order and
+    each one's.
+  * A provider's error, its panic (recovered, naming it) and a failed
+    `Start` end it; its name goes to `failures()` and the error, with the
+    name, to the `WithLogger` handler as an error record. A `When` that
+    does not parse makes the provider unavailable, and a failure in every
+    search of every opening.
+* **`internal/conformance/enums_test.go`:** `palette.Grouping` in the
+  table. **`docs/glossary.md`:** `Provider`, `Input`, `Hit`,
+  `Availability`, `Grouping`, and the five capabilities, checked first
+  with `tools.verify names`: "11 planned name(s), clean".
+
+#### Tests
+
+`palette/engine_test.go`, 18 tests. All but one run inside
+`testing/synctest`, through a harness that runs each command in a
+goroutine of its own and gives each message to the engine on the test's
+goroutine, as Bubble Tea does: `TestStaleBatchDropped`,
+`TestSlowProviderOldQuery`, `TestKeystrokeCancels`, `TestBatchBounds`
+(fast and slow), `TestFailuresContained`, `TestNoLeaks` (cancelled and
+closed), `TestAvailability`, `TestPrefixes`, `TestDebounce`,
+`TestDeduplicate`, `TestTopK`, `TestDiscover`, `TestStartStop`,
+`TestClean` and `TestGrouping`. `TestNoLeaksProfile` runs outside a
+bubble, on the real clock (D2). Two fakes in the first draft were wrong,
+not the engine: one yielded without ever blocking, so the harness could
+never settle, and one slept through its cancellation; each now waits on
+its context, as a provider should.
+
+#### Fixed within the step
+
+The first gate run failed two gates, both on this step's code:
+`modernize` ("go fix has suggestions": a composite literal in
+`listPrefixes` can name the promoted fields of `kept`), applied with `go
+fix ./palette/`; and `release-check`'s golangci-lint, `errcheck` on
+`return src.p.(Discoverer).Discover(s.ctx, yield)`, rewritten as a
+checked type assertion. The mutations and every gate were run again on
+the fixed code; the figures below are that run's.
+
+#### Mutations
+
+Through `python3 -m tools.verify mutate`, each on a copy: "mutate: 16
+killed, 0 survived, 0 errors". The plan's five come first.
+
+| Mutation | Killed by |
+| :--- | :--- |
+| the generation check is removed | `TestStaleBatchDropped`: `after a stale batch the results are ["beta" "alpha"]; want [beta]` |
+| the context is not cancelled on a new keystroke | `TestKeystrokeCancels`: "after a second keystroke 0 searches were cancelled; want 1" |
+| a provider panic is not recovered | `TestFailuresContained`: "panic: boom" |
+| de-duplication keeps the first hit | `TestDeduplicate`: `worse then better: ["worse"]; want [better]` |
+| the drain loop ignores the 64-hit bound | `TestBatchBounds/fast`: "a batch of 200 hits; want at most 64" |
+| the drain ignores a cancelled search while it waits | `TestNoLeaks/cancelled`: "panic: deadlock: main bubble goroutine has exited but blocked goroutines remain" |
+| the same, against the profile (D2) | `TestNoLeaksProfile`: "the goroutineleak profile holds the palette's goroutines" |
+| the drain ignores the frame | `TestBatchBounds/slow`: "a batch of 20 hits, one every 5ms; want at most 4 in a 16ms frame (batches [20])" |
+| availability is ignored | `TestAvailability`: `unfocused: editor asked ["x"], all ["x"]; want none and one` |
+| a prefix does not restrict the query | `TestPrefixes`: `> open: []; want [open file]` |
+| debounce is ignored | `TestDebounce`: `29ms after the last keystroke the provider was asked ["a" "ab"]; want nothing yet` |
+| a hit's text is not sanitised | `TestClean`: `Text is "a\x1b[31mred\x1b[0m\nline"; want "ared line"` |
+| the limit is ignored | `TestTopK` and the harness: "64 hits kept under a limit of 10" |
+| `Start` runs before every search | `TestStartStop`: "two openings started 6 times and stopped 2; want 2 and 2" |
+| an empty query is ordered by score | `TestDiscover`: `the empty query lists ["c" "a" "z" "y" "bb"]; want [c a bb z y]` |
+| `palette.Grouping` is missing from the conformance enum table | `TestEveryEnumRoundTrips`: "palette.Grouping is an enum the table lacks: add it to enums" |
+
+#### Gates
+
+* **The Windows host,** through `python3 -m tools.verify gates --label
+  p8s5c` over the step's files, the default list: "gates: 19 passed, 0
+  failed, 0 skipped in 487s"; `release-check` "242 file(s) clean in 1
+  module(s)" (205s), `race` 81s, `shuffle` 87s, `lc-all-c` 44s, `vuln`
+  "No vulnerabilities found", `tools-tests` "Ran 62 tests". `apicheck`
+  alone, with `--only`: "against v0.12.0, 0 incompatible change(s)".
+* **The macOS host and the Linux host: not yet run.** This session ran on
+  the Windows host, which has no `verify.json`, so neither `remote` nor
+  `scan` can run from it.
+* **Identifier scan: not yet run,** for the same reason. The step's diff
+  was read for hostnames, account names and real-machine paths, and holds
+  none; that is a reading, not the tool's scan.
