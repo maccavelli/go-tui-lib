@@ -39,6 +39,16 @@ type Starter interface {
 	Start(ctx context.Context) error
 }
 
+// Opener is a Provider that looks at the program when the palette opens.
+// Open is called on the event loop, with the when context of the opening,
+// before any search of that opening, for each provider available in it. A
+// provider reads there what is not safe to read from the goroutine it
+// searches in, such as a workspace, and searches what it read
+// (docs/decisions/0008-MADR-command-palette.md A8). Open must not block.
+type Opener interface {
+	Open(wc when.Context)
+}
+
 // Stopper is a Provider that releases what it holds when the palette
 // closes. Stop is called on the event loop, for each provider available in
 // that opening, after the opening's context is cancelled; a Search or Start

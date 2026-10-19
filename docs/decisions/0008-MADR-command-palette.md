@@ -1097,6 +1097,41 @@ Step 6's `Picker` was written (its D5). It adds to A3 items 3 and 13.
    picker's providers, against §4's "when the palette closes", and a
    non-modal overlay is never told either way.
 
+### A8 (2026-10-18): `Opener`, a provider's look at the program on the loop
+
+*Status: accepted (2026-10-18),* the owner's choice ("recommended for
+both"). Found before
+[0008-PLAN-command-palette.md](0008-PLAN-command-palette.md) Step 7 (its
+D7). It adds a capability to §4, for §5's `Panes(w)`.
+
+**Found.**
+
+1. **A provider searches off the loop.** `Search` and `Discover` run in
+   the palette's goroutines (§4; `palette/engine.go`, `run`).
+2. **The workspace is not safe for concurrent use** (`go doc
+   ./workspace Workspace`). `Panes(w)` must list the panes, their titles
+   and which are hidden: read from its goroutine, `w.Panes()` and
+   `w.State()` race the loop that changes them. Running a hit, which
+   focuses or shows a pane, is on the loop already (A3 item 4).
+3. **The others need nothing.** The registry is "safe for use from any
+   goroutine" (`go doc ./command Registry`), and the when context the
+   picker captures at open is a map built on the loop
+   (`workspace/context.go:69`).
+
+**Decided.**
+
+1. **`Opener`, an optional capability found by type assertion:**
+   `interface{ Open(wc when.Context) }`. When the palette opens, the
+   engine calls `Open` on the event loop, for each available provider,
+   with the when context of the opening, before any search. A provider
+   reads there what it may not read from its goroutine, and searches
+   what it read.
+2. **`Panes(w)` is an `Opener`:** it records each pane's ID and title, in
+   the workspace's order, and the hidden panes, and searches that record.
+3. **Not chosen:** a `Panes` that takes a function the program calls to
+   describe its panes. Every program writes it, and it still runs off the
+   loop.
+
 ## More Information
 
 * [0003-REPORT-agent-tui-ecosystem-research.md](../reports/0003-REPORT-agent-tui-ecosystem-research.md):

@@ -405,7 +405,10 @@ the tests below are amended to match.
     the title, `Category: Title`, the slash name and the aliases, keeping
     the best; sets `Command`, `Danger` and `Params`; its `Run` calls
     `Dispatch` with `Origin: command.OriginPalette`;
-  * `Recents`, `Static` with `Item`, `Panes(w)`;
+  * ~~`Recents`,~~ `Static` with `Item`, `Panes(w)`; *(2026-10-18:
+    `Recents` moves to Step 8 with `Frecency` (D6); `Panes(w)` is an
+    `Opener`, the capability MADR A8 adds, which the engine calls on the
+    loop when the palette opens (D7))*;
   * `Files(walk, opts...)` with `FileOption` (`WithIndexAbove`,
     `WithMaxFiles`), `Walker`, `WalkerFunc`, `FSWalker`, `PathFilter`,
     `PathFilterFunc`;
@@ -417,11 +420,19 @@ the tests below are amended to match.
     carries `Danger` and `Params`;
   * running a command hit sends a `ResultMsg` whose request has
     `OriginPalette`; a `Prompt` command's `PromptMsg` reaches the program;
-    a `Destructive` command goes through the registry's gate;
+    ~~a `Destructive` command goes through the registry's gate;~~
+    *(2026-10-18, D8)* a `Destructive` command runs under the registry's
+    policy: through `Dispatch`, its `ResultMsg` with `OriginPalette` and
+    the registry's auditor recording it, and, as 0006's policy decides for
+    the palette, without asking the gate;
   * `Files` over an `fstest.MapFS` uses the index above its threshold and
     a full scan below it, honours `PathFilter`, ranks by crush's tiers,
     and stops at `WithMaxFiles` with its row;
   * `Panes` focuses the chosen pane and shows a hidden one;
+  * *(2026-10-18, D7)* an `Opener`'s `Open` runs on the loop, once per
+    opening, with the opening's when context, before its first search;
+    `Panes` lists what it recorded there, and a pane added after the
+    opening appears at the next;
   * completion mode is non-modal: other keys reach the focused editor
     pane; `down` and `tab` in `overlay:completion` move and accept;
     accepting sends `SelectedMsg` and closes the overlay; the editor's
@@ -431,7 +442,10 @@ the tests below are amended to match.
   * `FromRegistry` dispatches with `OriginKey`;
   * `FSWalker` ignores `PathFilter`;
   * completion mode is modal;
-  * `WithMaxFiles` is ignored.
+  * `WithMaxFiles` is ignored;
+  * *(2026-10-18, D7)* the engine does not call `Open`;
+  * *(2026-10-18, D8)* `FromRegistry` runs the handler itself, not
+    through `Dispatch`.
 
 ### Step 8: arguments and recents
 
@@ -443,6 +457,11 @@ the tests below are amended to match.
   and the `Picker` recording an accepted hit's ID in it; a test that
   accepting a hit records its ID, and that a hit not accepted is not
   recorded; the mutation "accept does not record".
+* *(2026-10-18, D6, moved here from Step 7)* `Recents(f *Frecency, inner
+  Provider)`: for an empty query, the recently and frequently used hits
+  first; for a typed one, a boost. Tests: an empty query lists by
+  frecency; a typed query's recent hit wins a near-tie and not a clearly
+  better match. Mutation: the boost is unbounded.
 * **Tests:**
   * a command with string, integer, boolean and enum parameters is
     prompted in order; `Required` and `Default` hold; a bad integer, and
@@ -1079,3 +1098,160 @@ killed, 0 survived, 0 errors". The plan's seven come first.
   `verify.json`. The step's diff was read for hostnames, account names and
   real-machine paths, and holds none; that is a reading, not the tool's
   scan.
+
+### Step 7: built-in providers and completion mode
+
+*2026-10-18.* The owner committed Step 6 as `9cc8cf3`, and chose the
+recommended resolution of D6 and D7 ("recommended for both, proceed").
+
+#### Deviations
+
+* **D6 (2026-10-18): `Recents` needs `Frecency`, which Step 8 builds.**
+  Step 7 listed `Recents`; MADR §5 defines it as `Recents(f *Frecency,
+  inner Provider)`, and `Frecency` is Step 8's, as D4 found for the
+  recents record.
+  * **Decision** (the owner): `Recents` moves to Step 8, with its test
+    and mutation, beside `Frecency` and `WithRecents`. Both steps are
+    annotated above. No MADR change.
+  * **Files:** none added.
+* **D7 (2026-10-18): `Panes(w)` would read the workspace off the loop.**
+  A provider searches in the palette's goroutines, and "A Workspace is not
+  safe for concurrent use" (`go doc ./workspace Workspace`): listing the
+  panes, their titles and the hidden ones from there races the loop. The
+  registry is safe from any goroutine, and the when context the picker
+  captures is a map built on the loop, so `FromRegistry` needs nothing.
+  * **Decision** (the owner): an optional capability, `Opener` (`Open(wc
+    when.Context)`), which the engine calls on the loop when the palette
+    opens, for each available provider, before any search; `Panes` records
+    the panes there. [0008-MADR-command-palette.md](0008-MADR-command-palette.md)
+    gains A8. A test and a mutation are added above.
+  * **Files:** `palette/engine.go` and `palette/provider.go`, already
+    under this step's `palette/`.
+
+* **D8 (2026-10-18): the registry does not ask its gate about a
+  destructive command from the palette.** The step's test expected "a
+  `Destructive` command goes through the registry's gate". 0006's policy
+  asks the gate only about "a mutating command from an agent, and a
+  destructive one from an agent or the shell" (`command/gate.go:78-89`);
+  from `OriginPalette`, `data.remove` ran with `Err: nil`, and the gate was
+  not asked. The palette does go through `Dispatch`, as MADR §5 requires
+  ("confirmation policy stays in the registry"); the test line was wrong
+  about the policy's answer.
+  * **Decision** (the owner, "resolution 1"): the test checks that a
+    destructive command from the palette runs under the registry's policy:
+    through `Dispatch`, with `OriginPalette` in its `ResultMsg` and the
+    registry's auditor recording it, and without the gate, as the policy
+    decides. A mutation that runs the handler outside `Dispatch` must fail
+    it. The test line above is annotated. No MADR change: the policy is
+    0006's, and §5 holds.
+  * **Files:** none added.
+
+#### Details within the step
+
+* **`SelectedMsg` on every accept.** MADR §6 has accept emit
+  `SelectedMsg{Hit}` and batch `Hit.Run`; Step 6 did not send it yet.
+  This step adds it, in both modes.
+* **`WithMaxFiles`'s row** is a disabled hit that sorts after every other,
+  so it is drawn muted, with its reason, and never runs.
+* **Completion mode opens below the cursor** by default, with the
+  workspace's `BelowCursor` anchor, "as a completion pop-up is".
+
+#### What was built
+
+* **`palette/provider.go`, `palette/engine.go`** (D7): `Opener`; `begin`
+  calls each available provider's `Open` on the loop, before any search.
+  An `Open` that panics fails the provider for the opening, as a When
+  that does not parse does.
+* **`palette/providers.go`:**
+  * `FromRegistry(reg)`: `reg.Available(in.WhenContext,
+    command.SurfacePalette)`, from the provider's goroutine (the registry
+    is safe from any); each command matched by its title, "Category:
+    Title", slash name and aliases, keeping the best score; a hit with
+    `Text` "Category: Title", `Help` the description, `Command`, `Danger`
+    and `Params`; `Run` calls `reg.Dispatch` with `OriginPalette` and the
+    when context of the opening. A command whose `Params` fails is left
+    out; `Register` compiles every schema, so a registered one cannot.
+    `FromRegistry` is not a `Discoverer`: an empty query lists no
+    commands until Step 8's recents.
+  * `Static(name, items)` with `Item` (`ID`, `Text`, `Help`, `Hint`,
+    `Run`), a `Discoverer` listing every item for an empty query.
+  * `Panes(w)`, an `Opener` and a `Discoverer`: `Open` records the focus
+    ring's panes, then the hidden ones the when context names (the ring
+    leaves them out), by title or ID, in an `atomic.Pointer` the searches
+    read; `Run` toggles a pane the user hid, then focuses it.
+* **`palette/files.go`:** `Walker`, `WalkerFunc`, `PathFilter`,
+  `PathFilterFunc`, `FSWalker(fsys, skip)` over `fs.WalkDir`; `Files(walk,
+  opts...)` with `FileOption`, `WithIndexAbove` (default
+  `DefaultIndexAbove`, 5000) and `WithMaxFiles` (default
+  `DefaultMaxFiles`, 200 000). `Start` walks once per opening and builds a
+  `fuzzy.Index` above the threshold; `Search` scores the index's
+  candidates, or every path, checking the context every 256; at the limit
+  it ends with the disabled row "Only the first N files are searched".
+* **`palette/options.go`, `palette/picker.go`:** `WithoutInput()`,
+  `DefaultCompletionID`; a picker without input opens non-modal, under
+  "completion" and below the cursor unless `WithID` or `WithAnchor` say
+  otherwise, draws no input row and has no cursor. `SetQuery(q)` searches
+  for q. `SelectedMsg{ID, Hit, Args}` is sent on every accept. The
+  `overlay:completion` bindings join `DefaultRules`.
+* **`docs/glossary.md`:** `Opener`, and `Item`, `Walker`, `WalkerFunc`,
+  `PathFilter`, `PathFilterFunc`, `FileOption`, `SelectedMsg`, checked
+  first with `tools.verify names`: "8 planned name(s), clean".
+
+#### Tests
+
+`palette/providers_test.go`: `TestFromRegistry` (when, surface, slash
+name, alias, "Category: Title", danger and parameters),
+`TestFromRegistryRuns` (`ResultMsg` with `OriginPalette`, `PromptMsg`,
+and D8's destructive case with the auditor's record and no gate),
+`TestFSWalker`, `TestFiles` (ranking, the index above its threshold and
+not at or below it, the limit's row), `TestOpener`, `TestPanes` and
+`TestCompletion`. Three first-run failures were the tests' or my
+assumptions', not the code's: the destructive command had a required
+argument, so the registry refused it before the gate (made optional);
+`Panes` listed only the focus ring, which leaves hidden panes out (now
+fixed in the provider, from the when context); and the completion check
+looked for the prompt glyph, which in ASCII is also the selection marker.
+
+#### Fixed within the step
+
+The first full gate run failed `modernize` (two `go fix` suggestions in
+the test file, applied) and `release-check`'s golangci-lint: errcheck on
+`params, _ := command.Params(c)`, now checked and the command left out on
+an error; and gocritic's `initClause` on `if n++; …`. The mutations and
+every gate ran again on the fixed code.
+
+#### Mutations
+
+Through `python3 -m tools.verify mutate`, each on a copy: "mutate: 11
+killed, 0 survived, 0 errors". The plan's five come first. "SetQuery is
+ignored" survived its first run: the test's query matched all three items,
+as the empty query lists them; the test now asks for one item, and the
+mutation is killed.
+
+| Mutation | Killed by |
+| :--- | :--- |
+| `FromRegistry` ignores `when` | `TestFromRegistry`: `with no remote, push gives ["Push"]; want nothing` |
+| `FromRegistry` dispatches with `OriginKey` | `TestFromRegistryRuns`: the results' `Origin:key`, and the audit's |
+| `FSWalker` ignores `PathFilter` | `TestFSWalker`: the walk gave `node_modules/x/file.js` |
+| completion mode is modal | `TestCompletion`: "the completion pop-up is modal", "a typed key did not reach the edited pane" |
+| `WithMaxFiles` is ignored | `TestFiles`: "two files at most give" four, with no limit row |
+| D7: the engine does not call `Open` | `TestOpener`: "begin opened it 0 times; want once, at once"; `TestPanes`: "the panes are []" |
+| D8: `FromRegistry` runs the handler itself, not through `Dispatch` | `TestFromRegistryRuns`: no `ResultMsg`, no `PromptMsg`, "the registry audited []" |
+| the index threshold is ignored | `TestFiles`: "4 paths above 2: indexed false" |
+| accept sends no `SelectedMsg` | `TestCompletion`: "down, tab sent []" |
+| `SetQuery` is ignored | `TestCompletion`: `SetQuery(cmd02) found ["cmd01" "cmd02" "cmd03"]; want [cmd02]` |
+| `Panes` does not show a hidden pane | `TestPanes`: `choosing the hidden pane left focus on "main", hidden true` |
+
+#### Gates
+
+* **The Windows host,** through `python3 -m tools.verify gates --label
+  p8s7b` over the step's files, the default list: "gates: 19 passed, 0
+  failed, 0 skipped in 654s"; `release-check` "251 file(s) clean in 1
+  module(s)" (351s), `race` 87s, `shuffle` 97s, `lc-all-c` 49s, `vuln` "No
+  vulnerabilities found". `apicheck` alone: "against v0.12.0, 0
+  incompatible change(s)". `internal/conformance` passed alone first, and
+  inside `release-check`.
+* **The macOS host, the Linux host and the identifier scan: not yet
+  run,** as at Steps 5 and 6. The step's diff was read for hostnames,
+  account names and real-machine paths, and holds none; that is a
+  reading, not the tool's scan.

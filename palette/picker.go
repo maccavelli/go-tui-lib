@@ -2,6 +2,7 @@ package palette
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -31,13 +32,21 @@ const (
 	cmdAccept   command.ID    = "palette.accept"
 	cmdComplete command.ID    = "palette.complete"
 	scopePicker command.Scope = "kind:picker"
+	// scopeCompletion is the default completion pop-up's overlay scope: a
+	// non-modal overlay's KeyContexts are not on the key path, its
+	// overlay:<id> is (docs/decisions/0008-MADR-command-palette.md A3 item
+	// 6).
+	scopeCompletion command.Scope = "overlay:" + DefaultCompletionID
 )
 
 // DefaultRules is the palette's default bindings: ctrl+p to palette.open
-// globally, unless a modal overlay is open; and, in kind:picker, up and
-// ctrl+p to select the previous hit, down and ctrl+n the next, pgup and
-// pgdown to page, enter to accept and tab to complete the input to the
-// selected hit. esc stays the workspace's, and none is ctrl+c.
+// globally, unless a modal overlay is open; in kind:picker, up and ctrl+p
+// to select the previous hit, down and ctrl+n the next, pgup and pgdown to
+// page, enter to accept and tab to complete the input to the selected hit;
+// and in overlay:completion, the default completion pop-up's scope, up and
+// ctrl+p, down and ctrl+n, and tab and enter to accept, which shadow the
+// edited pane's own bindings of those keys only while the pop-up is open.
+// esc stays the workspace's, and none is ctrl+c.
 //
 // A program builds one keymap with these among its defaults, beside
 // workspace.DefaultRules, so that one user file rebinds both, and gives it
@@ -54,7 +63,30 @@ func DefaultRules() []keymap.Default {
 		rule(scopePicker, "pgdown", cmdPageNext, ""),
 		rule(scopePicker, "enter", cmdAccept, ""),
 		rule(scopePicker, "tab", cmdComplete, ""),
+		rule(scopeCompletion, "up", cmdPrev, ""),
+		rule(scopeCompletion, "ctrl+p", cmdPrev, ""),
+		rule(scopeCompletion, "down", cmdNext, ""),
+		rule(scopeCompletion, "ctrl+n", cmdNext, ""),
+		rule(scopeCompletion, "tab", cmdAccept, ""),
+		rule(scopeCompletion, "enter", cmdAccept, ""),
 	}
+}
+
+// SetQuery is the message a pane sends a completion pop-up, through
+// workspace.To or SendOverlay, as the token it completes changes: the
+// picker searches for q.
+func SetQuery(q string) tea.Msg { return setQueryMsg{q: q} }
+
+type setQueryMsg struct{ q string }
+
+// SelectedMsg is sent when a hit is accepted, beside what its Run returns:
+// ID is the overlay ID the picker was open under, Hit the hit, and Args
+// the arguments it ran with, or nil. A completion pop-up's editor reads it
+// to insert the hit.
+type SelectedMsg struct {
+	ID   string
+	Hit  Hit
+	Args jsontext.Value
 }
 
 // rule is a default binding of keys to id in scope. The keys are fixed, and
@@ -125,19 +157,19 @@ func ranges(m *fuzzy.Matcher, s string) []fuzzy.Range {
 // the first Open.
 func (p *Picker) Register(pr Provider, a Availability) { p.e.register(pr, a) }
 
-// Open opens the picker as a modal overlay with an empty query. It reads
-// the key path and the when context first, so that availability and key
-// hints are the ones of where the user was. A picker already open is
-// closed first.
+// Open opens the picker with an empty query: as a modal overlay, or,
+// WithoutInput, as a non-modal one. It reads the key path and the when
+// context first, so that availability and key hints are the ones of where
+// the user was. A picker already open is closed first.
 func (p *Picker) Open(opts ...OverlayOption) tea.Cmd {
-	o := newOverlayConfig(opts)
+	o := newOverlayConfig(opts, p.e.cfg.noInput)
 	var cmds []tea.Cmd
 	if p.isOpen && p.id != o.id {
 		cmds = append(cmds, p.w.Update(workspace.Close(p.id)))
 	}
 	path, wc := p.w.KeyPath(), p.w.WhenContext()
 	cmds = append(cmds, p.w.Push(workspace.Overlay{
-		ID: o.id, Pane: p, Anchor: o.anchor, Width: o.width, Height: o.height, Modal: true,
+		ID: o.id, Pane: p, Anchor: o.anchor, Width: o.width, Height: o.height, Modal: !p.e.cfg.noInput,
 	}))
 	p.id, p.path, p.isOpen, p.closing = o.id, path, true, false
 	p.input.SetValue("")
@@ -171,12 +203,22 @@ func (p *Picker) ConsumesCommand(id command.ID) bool {
 // empty query, esc closes the picker.
 func (p *Picker) ConsumesEsc() bool { return p.live() && p.input.Value() != "" }
 
-// Cursor is the input's cursor, on the first row.
+// Cursor is the input's cursor, on the first row; a picker WithoutInput
+// has none.
 func (p *Picker) Cursor() *tea.Cursor {
-	if !p.live() {
+	if !p.live() || p.e.cfg.noInput {
 		return nil
 	}
 	return p.input.Cursor()
+}
+
+// listTop is the content row the results start on: under the input, or
+// the first WithoutInput.
+func (p *Picker) listTop() int {
+	if p.e.cfg.noInput {
+		return 0
+	}
+	return 1
 }
 
 // live reports whether the picker is open and takes input.
@@ -216,6 +258,11 @@ func (p *Picker) Update(msg tea.Msg) (workspace.Pane, tea.Cmd) {
 // keys, pastes and the mouse.
 func (p *Picker) act(msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
+	case setQueryMsg:
+		if m.q == p.input.Value() {
+			return nil
+		}
+		return p.setQuery(m.q)
 	case workspace.CommandMsg:
 		return p.command(m.Request.ID)
 	case tea.KeyPressMsg:
@@ -284,9 +331,9 @@ func (p *Picker) requery() tea.Cmd {
 	return p.e.query(p.input.Value())
 }
 
-// accept runs hit i and closes the picker. A disabled hit shows its reason
-// and does not run; a prefix "?" listed fills the input. Until the
-// argument stage, a hit runs with no arguments.
+// accept runs hit i, sends SelectedMsg and closes the picker. A disabled
+// hit shows its reason and does not run; a prefix "?" listed fills the
+// input. Until the argument stage, a hit runs with no arguments.
 func (p *Picker) accept(i int) tea.Cmd {
 	hits := p.e.results()
 	if i < 0 || i >= len(hits) {
@@ -307,7 +354,9 @@ func (p *Picker) accept(i int) tea.Cmd {
 	}
 	p.e.end()
 	id := p.id
-	return tea.Batch(run, func() tea.Msg { return workspace.Close(id) })
+	return tea.Batch(run,
+		func() tea.Msg { return SelectedMsg{ID: id, Hit: h} },
+		func() tea.Msg { return workspace.Close(id) })
 }
 
 // row is one row of the results: a hit, a group's header, or a failed
@@ -336,7 +385,7 @@ func (p *Picker) rows(hits []Hit) []row {
 
 // listHeight is how many rows of results are drawn: all but the input and
 // the help line.
-func (p *Picker) listHeight() int { return max(0, p.height-2) }
+func (p *Picker) listHeight() int { return max(0, p.height-1-p.listTop()) }
 
 // move moves the selection by d hits, within the hits.
 func (p *Picker) move(d int) {
@@ -399,11 +448,12 @@ func (p *Picker) scroll(d int) {
 
 // click runs the hit under a left click, in the picker's own cells.
 func (p *Picker) click(m tea.Mouse) tea.Cmd {
-	if m.Button != tea.MouseLeft || m.Y < 1 || m.Y > p.listHeight() {
+	top := p.listTop()
+	if m.Button != tea.MouseLeft || m.Y < top || m.Y >= top+p.listHeight() {
 		return nil
 	}
 	rs := p.rows(p.e.results())
-	if r := p.top + m.Y - 1; r < len(rs) && rs[r].hit >= 0 {
+	if r := p.top + m.Y - top; r < len(rs) && rs[r].hit >= 0 {
 		p.sel = rs[r].hit
 		return p.accept(p.sel)
 	}
@@ -420,15 +470,18 @@ func (p *Picker) applyTheme(t theme.Theme) {
 	p.input.SetStyles(textinput.Styles{Focused: s, Blurred: s})
 }
 
-// View draws the input, the rows in view, and the help line, in the
-// workspace's theme and width method.
+// View draws the input, unless WithoutInput, the rows in view, and the
+// help line, in the workspace's theme and width method.
 func (p *Picker) View(width, height int) string {
 	t, m := p.w.Theme(), p.w.WidthMethod()
 	p.applyTheme(t)
-	lines := []string{sanitize.Truncate(p.input.View(), width, m, "")}
+	var lines []string
+	if !p.e.cfg.noInput {
+		lines = append(lines, sanitize.Truncate(p.input.View(), width, m, ""))
+	}
 	hits := p.e.results()
 	rs := p.rows(hits)
-	for i := p.top; i < len(rs) && i < p.top+max(0, height-2); i++ {
+	for i := p.top; i < len(rs) && i < p.top+max(0, height-1-p.listTop()); i++ {
 		lines = append(lines, p.drawRow(rs[i], hits, width, t, m))
 	}
 	for len(lines) < height-1 {

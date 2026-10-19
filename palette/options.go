@@ -53,6 +53,7 @@ type config struct {
 	grouping    Grouping
 	goos        string
 	placeholder string
+	noInput     bool
 }
 
 // newConfig is the options applied over the defaults.
@@ -90,10 +91,23 @@ func WithPlaceholder(s string) Option {
 	return optionFunc(func(c *config) { c.placeholder = s })
 }
 
+// WithoutInput makes a completion pop-up: a picker with no input row of its
+// own, which opens non-modal, below the focused pane's cursor, under the
+// overlay ID DefaultCompletionID unless WithID gives another
+// (docs/decisions/0008-MADR-command-palette.md A3 item 6). The pane being
+// edited keeps the keyboard and sends it SetQuery as its token changes;
+// DefaultRules binds its keys in overlay:completion, and a program that
+// opens it under another ID binds its own. Accepting a hit sends
+// SelectedMsg and closes it.
+func WithoutInput() Option { return optionFunc(func(c *config) { c.noInput = true }) }
+
 // The overlay's defaults.
 const (
 	// DefaultID is the overlay ID a Picker opens under.
 	DefaultID = "palette"
+	// DefaultCompletionID is the overlay ID a picker made WithoutInput
+	// opens under.
+	DefaultCompletionID = "completion"
 	// DefaultWidth is the overlay's width, its border included; the
 	// workspace clamps it to itself.
 	DefaultWidth = 80
@@ -113,31 +127,42 @@ func (f overlayOptionFunc) applyOverlay(c *overlayConfig) { f(c) }
 type overlayConfig struct {
 	id            string
 	anchor        workspace.Anchor
+	anchored      bool // WithAnchor was given
 	width, height int
 }
 
-// newOverlayConfig is the options applied over the defaults.
-func newOverlayConfig(opts []OverlayOption) overlayConfig {
-	c := overlayConfig{id: DefaultID, width: DefaultWidth, height: DefaultHeight}
+// newOverlayConfig is the options applied over the defaults: a palette's,
+// or a completion pop-up's.
+func newOverlayConfig(opts []OverlayOption, completion bool) overlayConfig {
+	c := overlayConfig{width: DefaultWidth, height: DefaultHeight}
 	for _, o := range opts {
 		if o != nil {
 			o.applyOverlay(&c)
 		}
 	}
-	if c.id == "" {
+	switch {
+	case c.id != "":
+	case completion:
+		c.id = DefaultCompletionID
+	default:
 		c.id = DefaultID
+	}
+	if completion && !c.anchored {
+		c.anchor = workspace.Anchor{Kind: workspace.BelowCursor}
 	}
 	return c
 }
 
-// WithID opens the picker under overlay ID id. The default is DefaultID.
+// WithID opens the picker under overlay ID id. The default is DefaultID,
+// or DefaultCompletionID WithoutInput.
 func WithID(id string) OverlayOption {
 	return overlayOptionFunc(func(c *overlayConfig) { c.id = id })
 }
 
-// WithAnchor places the overlay. The default is centred.
+// WithAnchor places the overlay. The default is centred, or below the
+// focused pane's cursor WithoutInput.
 func WithAnchor(a workspace.Anchor) OverlayOption {
-	return overlayOptionFunc(func(c *overlayConfig) { c.anchor = a })
+	return overlayOptionFunc(func(c *overlayConfig) { c.anchor, c.anchored = a, true })
 }
 
 // WithSize sets the overlay's size, its border included. The default is

@@ -139,7 +139,9 @@ func (e *engine) register(p Provider, a Availability) {
 }
 
 // begin opens the palette in wc: it decides which providers are available.
-// An open palette is closed first.
+// An open palette is closed first. Each available Opener is opened here,
+// on the loop; one that panics is failed for the opening, and not
+// searched.
 func (e *engine) begin(wc when.Context) {
 	e.end()
 	if wc == nil {
@@ -153,10 +155,27 @@ func (e *engine) begin(wc when.Context) {
 			o.broken = append(o.broken, i)
 			e.report(i, fmt.Errorf("palette: availability %w", s.bad))
 		case s.always || s.when.Eval(wc):
+			if err := open(s, wc); err != nil {
+				o.broken = append(o.broken, i)
+				e.report(i, err)
+				continue
+			}
 			o.avail = append(o.avail, i)
 		}
 	}
 	e.open = o
+}
+
+// open calls s's Open, if it is an Opener, and turns a panic into an error.
+func open(s source, wc when.Context) error {
+	op, ok := s.p.(Opener)
+	if !ok {
+		return nil
+	}
+	return guard(s.name, func() error {
+		op.Open(wc)
+		return nil
+	})
 }
 
 // end closes the palette: every search of the opening is cancelled, and
