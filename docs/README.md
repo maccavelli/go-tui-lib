@@ -52,7 +52,7 @@ it was when they were written
 | 0018 | MADR | [Keep the agent's verification tooling in the repository, as one modular Python package under `tools/`](decisions/0018-MADR-python-verification-tools.md) | accepted; A1, A2 accepted and built |
 | 0018 | PLAN | [Implement the Python verification tools](decisions/0018-PLAN-python-verification-tools.md) | complete |
 | 0019 | MADR | [Hold go-tui-lib's exported API to the Go library practices: a runnable example in every package, a stated zero value and concurrency contract on every stateful type, named errors, one logger shape, and no package state, enforced by `internal/conformance`](decisions/0019-MADR-go-library-api-practices.md) | accepted |
-| 0019 | PLAN | [Implement the Go library practices: a runnable example in every package, stated contracts, named errors, one logger shape, no package state, and the checks that keep them](decisions/0019-PLAN-go-library-api-practices.md) | proposed |
+| 0019 | PLAN | [Implement the Go library practices: a runnable example in every package, stated contracts, named errors, one logger shape, no package state, and the checks that keep them](decisions/0019-PLAN-go-library-api-practices.md) | in-progress |
 
 ## I want to…
 

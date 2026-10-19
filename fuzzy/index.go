@@ -74,6 +74,8 @@ type Index struct {
 }
 
 // NewIndex indexes candidates, which it keeps without copying their text.
+// It panics on more than math.MaxInt32 candidates, since it records each
+// candidate's position as an int32.
 func NewIndex(candidates []string, opts ...IndexOption) *Index {
 	cfg := indexConfig{minOverlap: DefaultMinOverlap, maxCandidates: DefaultMaxCandidates}
 	for _, o := range opts {
@@ -138,7 +140,8 @@ func (ix *Index) At(i int) string { return ix.cands[i] }
 // Update returns a new Index of this one's candidates less those at the
 // indexes in remove, then add, with the same options. This one is left as
 // it was, so a search may go on reading it. The new index is built afresh,
-// in time proportional to its size.
+// in time proportional to its size. Like NewIndex, it panics on more than
+// math.MaxInt32 candidates.
 func (ix *Index) Update(add []string, remove []int) *Index {
 	drop := make(map[int]bool, len(remove))
 	for _, i := range remove {

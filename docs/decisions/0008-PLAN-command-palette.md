@@ -1434,3 +1434,63 @@ as proposed (`879d41e`), and accepted it.
     `fuzzy/example_test.go` (new), `palette/doc.go`, `palette/engine.go`,
     `palette/engine_test.go`, `palette/options.go`, `palette/picker.go`,
     `palette/frecency.go`, `palette/frecency_test.go` and `fuzzy/index.go`.
+
+#### What was built
+
+*2026-10-19.* The owner committed the records as `d73284c` and approved
+0019-PLAN ("committed, proceed"). Its Step 2 patch, written from the PLAN
+to a scratch file, applied to the tree with `git apply --check` and
+`git apply`, both exit 0, and `gofmt -l palette fuzzy` printed nothing.
+
+* **`palette/frecency.go`:** a zero `Frecency` is ready to use: `decayed`
+  reads a zero half-life as `DefaultHalfLife`, `evict` a zero maximum as
+  `DefaultMaxEntries`, and `Record` makes the map. The type doc says so;
+  `WriteTo` names its errors (the JSON encoder's, or `w`'s).
+* **`palette/picker.go`:** "It is not safe for concurrent use … Its zero
+  value is not usable; call NewPicker."
+* **`palette/options.go`, `engine.go`, `doc.go` (A10):**
+  `WithLogger(l *slog.Logger)`; the engine keeps `l`, and a nil one logs
+  nothing. `engine_test.go`'s two calls pass `slog.New` of the handler
+  they passed before.
+* **`palette/engine.go`:** `opening` and `search` say why they keep a
+  context (0019-MADR D10).
+* **`fuzzy/index.go`:** `NewIndex` and `Update` name their panic beyond
+  `math.MaxInt32` candidates.
+* **`palette/example_test.go`:** `ExamplePicker`, a workspace with a
+  `Static` provider of themes, searched for "dark"; **`fuzzy/example_test.go`:**
+  `ExampleMatcher_Rank`, five file names ranked against "go".
+
+#### Tests
+
+* `go test ./palette/ ./fuzzy/ -count=1`: both ok.
+* `TestFrecencyZeroValue`: 501 IDs a minute apart, then a half-life; a
+  zero `Frecency` and `NewFrecency()` agree in score, file and read-back.
+* `go test ./palette/ -run ExamplePicker -race -count=50`: ok.
+
+#### Mutations
+
+Through `python3 -m tools.verify mutate`, 0019-PLAN Step 2's list: "mutate:
+7 killed, 0 survived, 0 errors".
+
+| Mutation | Killed by |
+| :--- | :--- |
+| S2-1 a zero `Frecency`'s half-life is not defaulted | `TestFrecencyZeroValue`: "a half-life later, zero scores 0 and NewFrecency 0.49996561888149244; want the same, not 0" |
+| S2-2 its map is not made | `TestFrecencyZeroValue`: "panic: assignment to entry in nil map" |
+| S2-3 its maximum is not defaulted | `TestFrecencyZeroValue`: "zero wrote a different file from NewFrecency's" |
+| S2-4 the logger `WithLogger` gives is dropped | `TestFailuresContained`: `the log lacks "provider=erring"`; `TestAvailability`: "the log lacks the bad availability" |
+| S2-5 a nil logger is written to | a nil-pointer panic, in a test with no logger |
+| S2-6 `ExamplePicker` sees no items | `ExamplePicker`: its output differs |
+| S2-7 `Rank` ranks worst first | `ExampleMatcher_Rank`: its output differs |
+
+#### Gates
+
+* **The Windows host,** `python3 -m tools.verify gates --label 19s2` over
+  the step's ten files, the default list: "gates: 19 passed, 0 failed, 0
+  skipped in 796s"; `release-check` "259 file(s) clean in 1 module(s)"
+  (400s), `race` 111s, `shuffle` 139s, `lc-all-c` 71s, `vuln` "No
+  vulnerabilities found". `scripts/go-apicheck.py` alone: "against
+  v0.12.0, 0 incompatible change(s)".
+* **The macOS host, the Linux host and the identifier scan: not yet
+  run,** as at Steps 5 to 8 (0019-PLAN V6). The step's diff was searched
+  for the local account name, real-machine paths and the mail domains, and
+  holds none; that is a search, not the tool's scan.

@@ -14,7 +14,7 @@
 // with one ID keep the better score.
 //
 // A provider that returns an error, or panics, is contained: its error goes
-// to the slog.Handler WithLogger gives, never to the screen, which shows
+// to the *slog.Logger WithLogger gives, never to the screen, which shows
 // one muted row naming the provider, and the other providers go on.
 //
 // Optional capabilities are found by type assertion: a Discoverer lists hits

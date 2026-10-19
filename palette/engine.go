@@ -42,6 +42,10 @@ type source struct {
 
 // opening is one opening of the palette: the context its providers start
 // and search under, which closing cancels, and what was decided at open.
+// It keeps that context, which the context package advises against,
+// because an opening spans many Update calls and Update takes no
+// context: the palette creates it, and keeps its cancel beside it
+// (docs/decisions/0019-MADR-go-library-api-practices.md D10).
 type opening struct {
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -61,7 +65,8 @@ type startState struct {
 // cancels, and the channel its providers send on. Its messages carry a
 // pointer to it, so a picker takes only its own current search's: the
 // workspace gives every open overlay every message it does not know
-// (docs/decisions/0008-MADR-command-palette.md A6).
+// (docs/decisions/0008-MADR-command-palette.md A6). It keeps its context
+// for the reason opening keeps its own.
 type search struct {
 	ctx      context.Context
 	cancel   context.CancelFunc
@@ -105,7 +110,7 @@ type kept struct {
 // it.
 type engine struct {
 	cfg     config
-	log     *slog.Logger // nil without WithLogger
+	log     *slog.Logger // nil without WithLogger, or with a nil one
 	sources []source
 	open    *opening
 	cur     *search
@@ -115,11 +120,8 @@ type engine struct {
 }
 
 func newEngine(opts ...Option) *engine {
-	e := &engine{cfg: newConfig(opts), ids: map[string]int{}}
-	if e.cfg.logger != nil {
-		e.log = slog.New(e.cfg.logger)
-	}
-	return e
+	cfg := newConfig(opts)
+	return &engine{cfg: cfg, log: cfg.logger, ids: map[string]int{}}
 }
 
 // register adds a provider. A When that does not parse leaves the provider

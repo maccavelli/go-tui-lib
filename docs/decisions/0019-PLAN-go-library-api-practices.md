@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in-progress
 date: 2026-10-19
 associated-madr: "0019-MADR-go-library-api-practices.md"
 ---
@@ -2933,3 +2933,20 @@ as one that works.
   after measuring them.
 
 ## Execution Record
+
+### Step 1: records
+
+*2026-10-19.* The owner committed the records as `d73284c` (the MADR
+accepted, this PLAN, 0008-MADR A10, 0008-PLAN's Step 8a and D10, the
+index) and approved this PLAN ("committed, proceed"). This PLAN is
+`in-progress`, and its `docs/README.md` row says so; both edits go with
+Step 2's commit.
+
+### Step 2: `palette` and `fuzzy` (0008-PLAN Step 8a)
+
+*2026-10-19.* Recorded in
+[0008-PLAN-command-palette.md](0008-PLAN-command-palette.md), Execution
+Record, Step 8a: the patch applied cleanly; the tests and 50 `-race` runs
+of `ExamplePicker` pass; "mutate: 7 killed, 0 survived, 0 errors"; "gates:
+19 passed, 0 failed, 0 skipped in 796s"; apicheck "against v0.12.0, 0
+incompatible change(s)". No deviation.

@@ -49,7 +49,7 @@ func (f optionFunc) apply(c *config) { f(c) }
 
 type config struct {
 	limit       int
-	logger      slog.Handler
+	logger      *slog.Logger
 	grouping    Grouping
 	goos        string
 	placeholder string
@@ -75,10 +75,11 @@ func newConfig(opts []Option) config {
 // DefaultLimit.
 func WithLimit(n int) Option { return optionFunc(func(c *config) { c.limit = n }) }
 
-// WithLogger sends each provider's failure to h, as an error record with
-// the provider's name and the error. Without it a failure is only shown,
+// WithLogger sends each provider's failure to l, as an error record with
+// the provider's name and the error, as command.SlogAuditor takes its
+// logger. A nil l logs nothing: without a logger a failure is only shown,
 // as a row naming the provider.
-func WithLogger(h slog.Handler) Option { return optionFunc(func(c *config) { c.logger = h }) }
+func WithLogger(l *slog.Logger) Option { return optionFunc(func(c *config) { c.logger = l }) }
 
 // WithGrouping sets how results are ordered. The default is ByScore.
 func WithGrouping(g Grouping) Option { return optionFunc(func(c *config) { c.grouping = g }) }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -69,6 +70,42 @@ func TestFrecencyEvicts(t *testing.T) {
 		if f.Score("oldest") != 0 || f.Score("middle") == 0 || f.Score("newest") == 0 {
 			t.Errorf("kept oldest %v, middle %v, newest %v; want the oldest gone",
 				f.Score("oldest"), f.Score("middle"), f.Score("newest"))
+		}
+	})
+}
+
+// TestFrecencyZeroValue: a zero Frecency records, decays, evicts, writes
+// and reads as NewFrecency() does (docs/decisions/0019-MADR-go-library-api-practices.md D3).
+func TestFrecencyZeroValue(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var zero Frecency
+		made := NewFrecency()
+		for i := range DefaultMaxEntries + 1 {
+			id := fmt.Sprintf("id%03d", i)
+			zero.Record(id)
+			made.Record(id)
+			time.Sleep(time.Minute)
+		}
+		time.Sleep(DefaultHalfLife)
+		if z, m := zero.Score("id500"), made.Score("id500"); z != m || m == 0 {
+			t.Errorf("a half-life later, zero scores %v and NewFrecency %v; want the same, not 0", z, m)
+		}
+		var zb, mb bytes.Buffer
+		if _, err := zero.WriteTo(&zb); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := made.WriteTo(&mb); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(zb.Bytes(), mb.Bytes()) {
+			t.Errorf("zero wrote a different file from NewFrecency's:\n%.200s\n%.200s", zb.String(), mb.String())
+		}
+		var back Frecency
+		if _, err := back.ReadFrom(bytes.NewReader(zb.Bytes())); err != nil {
+			t.Fatal(err)
+		}
+		if b, m := back.Score("id500"), made.Score("id500"); b != m {
+			t.Errorf("a zero Frecency read back %v; want %v", b, m)
 		}
 	})
 }

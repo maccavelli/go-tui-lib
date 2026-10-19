@@ -41,6 +41,9 @@ var ErrRecentsVersion = errors.New("palette: unknown recents version")
 //
 // A Frecency is safe for concurrent use: the picker records on the event
 // loop while a Recents provider reads it from its own goroutine.
+//
+// The zero value is an empty Frecency with the default half-life and
+// maximum, ready to use.
 type Frecency struct {
 	mu       sync.Mutex
 	halfLife time.Duration
@@ -97,7 +100,7 @@ func (f *Frecency) decayed(e frecent, now time.Time) float64 {
 	if dt <= 0 {
 		return e.score
 	}
-	return e.score * math.Exp2(-float64(dt)/float64(f.halfLife))
+	return e.score * math.Exp2(-float64(dt)/float64(cmp.Or(f.halfLife, DefaultHalfLife)))
 }
 
 // Record adds one use of id, now. An empty ID, or one longer than
@@ -109,6 +112,9 @@ func (f *Frecency) Record(id string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	now := time.Now()
+	if f.entries == nil {
+		f.entries = map[string]frecent{}
+	}
 	f.entries[id] = frecent{score: f.decayed(f.entries[id], now) + 1, at: now}
 	f.evict(now)
 }
@@ -128,7 +134,8 @@ func (f *Frecency) Score(id string) float64 {
 // lowest, then the oldest, then the greatest ID first, so the choice is
 // total.
 func (f *Frecency) evict(now time.Time) {
-	if len(f.entries) <= f.max {
+	limit := cmp.Or(f.max, DefaultMaxEntries)
+	if len(f.entries) <= limit {
 		return
 	}
 	ids := slices.SortedFunc(maps.Keys(f.entries), func(a, b string) int {
@@ -141,7 +148,7 @@ func (f *Frecency) evict(now time.Time) {
 		}
 		return cmp.Compare(a, b)
 	})
-	for _, id := range ids[f.max:] {
+	for _, id := range ids[limit:] {
 		delete(f.entries, id)
 	}
 }
@@ -160,7 +167,7 @@ type recentEntry struct {
 }
 
 // WriteTo writes the scores as versioned JSON, by ID, and returns the bytes
-// written.
+// written. Its error is the JSON encoder's, or w's.
 func (f *Frecency) WriteTo(w io.Writer) (int64, error) {
 	f.mu.Lock()
 	file := recentsFile{Version: recentsVersion, Entries: make([]recentEntry, 0, len(f.entries))}

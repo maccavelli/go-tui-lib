@@ -116,8 +116,9 @@ func navigation(id command.ID) bool {
 // method and keymap from the workspace each time it draws, so it follows
 // the terminal's background and a rebuilt keymap while open.
 //
-// A Picker is a workspace.Pane, and runs on the workspace's loop: its
-// methods are called from the program's Update, never concurrently.
+// A Picker is a workspace.Pane, and runs on the workspace's loop. It is not
+// safe for concurrent use: its methods are called from the program's
+// Update. Its zero value is not usable; call NewPicker.
 type Picker struct {
 	w     *workspace.Workspace
 	e     *engine

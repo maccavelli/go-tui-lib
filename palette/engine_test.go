@@ -386,7 +386,7 @@ func TestBatchBounds(t *testing.T) {
 func TestFailuresContained(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var log bytes.Buffer
-		l := newLoop(t, WithLogger(slog.NewTextHandler(&log, nil)))
+		l := newLoop(t, WithLogger(slog.New(slog.NewTextHandler(&log, nil))))
 		l.e.register(words("good", "alpha", "apple"), Availability{})
 		l.e.register(&fake{name: "erring", search: func(context.Context, Input, func(Hit) bool) error {
 			return errors.New("disk on fire")
@@ -537,7 +537,7 @@ deliver:
 func TestAvailability(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var log bytes.Buffer
-		l := newLoop(t, WithLogger(slog.NewTextHandler(&log, nil)))
+		l := newLoop(t, WithLogger(slog.New(slog.NewTextHandler(&log, nil))))
 		editor, all, bad := words("editor", "x"), words("all", "x"), words("bad", "x")
 		l.e.register(editor, Availability{When: "editorFocus"})
 		l.e.register(all, Availability{})
