@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-10-11
+date: 2026-10-19
 decision-makers: owner
 consulted: 0003-REPORT-agent-tui-ecosystem-research.md (§3, §4, §7); Textual's command palette; crush, toad and codex sources; fzf's and sahilm/fuzzy's scoring; Charm v2 APIs (bubbles v2.2.1, lipgloss v2.0.6, x/ansi v0.11.8)
 informed: pi-go
@@ -323,8 +323,9 @@ type Scope struct{ When string } // a 0006 `when` expression; "" is global
 * **Spans only for drawn hits.** Providers return scores. The palette calls
   `Matcher.Match` only for the rows on screen.
 * **Failures are contained.** A provider that returns an error, or panics,
-  is recovered, logged to the caller's optional `slog.Handler`, and shown
-  as one muted row naming the provider. Other providers keep streaming.
+  is recovered, logged to the caller's optional ~~`slog.Handler`~~
+  `*slog.Logger` *(A10)*, and shown as one muted row naming the provider.
+  Other providers keep streaming.
 * **Scopes.** A provider's `Scope.When` is evaluated against the
   `when.Context` at open, so a provider can belong to one pane, one overlay
   or one mode. `Prefixed` providers own their prefix: `>` restricts the
@@ -786,7 +787,8 @@ owner's, and each item they decide gives the recommendation.
        `WithMaxCandidates(int)`;
      * `palette.Option`: `WithGOOS(string)`, `WithRecents(*Frecency)`,
        `WithLimit(int)`, `WithGrouping(Grouping)`, `WithPlaceholder(string)`,
-       `WithLogger(slog.Handler)`, `WithoutInput()`;
+       ~~`WithLogger(slog.Handler)`~~ `WithLogger(*slog.Logger)` *(A10)*,
+       `WithoutInput()`;
      * `palette.OverlayOption`: `WithID(string)`,
        `WithAnchor(workspace.Anchor)`, `WithSize(width, height int)`;
      * `palette.FrecencyOption`: `WithHalfLife(time.Duration)`,
@@ -822,7 +824,7 @@ owner's, and each item they decide gives the recommendation.
    `sanitize.Line` before they are matched for drawing, measured or styled,
    so a file name or an MCP title with a control sequence or a newline
    draws as one row of its visible text. A failing provider's row names it;
-   its error goes to the `slog.Handler` only.
+   its error goes to the ~~`slog.Handler`~~ `*slog.Logger` *(A10)* only.
 10. **Limits.**
     * A query is matched on its first 256 graphemes; the input takes no
       more.
@@ -1168,6 +1170,44 @@ Step 8 (its D9). It corrects A3 item 5.
 2. **Not chosen:** a `FromRegistry` that offers such a command marked to
    fall through. It needs a `Hit` field, or a stand-in `object` parameter,
    for a case that cannot happen.
+
+### A10 (2026-10-19): one logger shape, and the library practices in `palette` and `fuzzy`
+
+*Status: accepted (2026-10-19),* from
+[0019-MADR-go-library-api-practices.md](0019-MADR-go-library-api-practices.md),
+accepted by the owner, whose D1.1 puts its `palette` and `fuzzy` items in
+this record's PLAN before Step 9 (the owner's option A: "option a,
+proceed, bring all into scope to be addressed now"). It amends §4's
+failure bullet and A3 items 7 and 9.
+
+**Found** (0019-MADR F12)**.**
+
+1. **Two logger shapes.** `command.SlogAuditor` takes a `*slog.Logger`,
+   released in `v0.12.0` (`command/audit.go:37-41`); `palette.WithLogger`
+   takes a `slog.Handler` (`palette/options.go:81`), which the engine wraps
+   in `slog.New` (`palette/engine.go:118-121`). A3 item 7 chose the
+   `Handler` with no reason given. The slog package's own guidance passes a
+   `Logger`: "Pass each subsystem a different Logger with its own group
+   name" (`$GOROOT/src/log/slog/doc.go:156`).
+2. **`palette` is in no tag** (`git ls-tree v0.12.0 palette` prints
+   nothing), so the change is free until `v0.13.0`.
+
+**Decided.**
+
+1. **`WithLogger(l *slog.Logger)`.** A nil `l`, and no `WithLogger`, log
+   nothing, as now. The engine keeps the logger it is given. §4's failure
+   bullet and A3 items 7 and 9 are annotated above.
+2. **The rest of 0019-MADR D1.1 is built here, and decides nothing this
+   record decided:** `ExamplePicker` and `ExampleMatcher_Rank`, moved from
+   [0008-PLAN-command-palette.md](0008-PLAN-command-palette.md) Step 9; a
+   zero `Frecency` ready to use; `Frecency` and `Picker` stating their zero
+   value and concurrency; `WriteTo`, `NewIndex` and `Index.Update` naming
+   their errors and panic; and comments on why `opening` and `search` keep
+   a context. 0008-PLAN's Step 8a builds them, and its D10 records the
+   deviation.
+3. **Not chosen:** keeping `slog.Handler` and adding a `Handler` form to
+   `command`, which gives `command` two forms for one idea, against slog's
+   guidance (0019-MADR, "Alternatives inside A").
 
 ## More Information
 

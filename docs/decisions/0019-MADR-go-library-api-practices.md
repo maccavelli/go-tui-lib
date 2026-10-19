@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-10-19
 decision-makers: the repository owner
 consulted: the Go standard library's package documentation (context, log/slog, sync, bytes, strings, net/http, regexp); the Go blog, "Contexts and structs"; Go's revive and errorlint linters as golangci-lint 2.14.0 runs them

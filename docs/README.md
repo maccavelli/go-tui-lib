@@ -24,7 +24,7 @@ it was when they were written
 | 0006 | PLAN | [Implement the command registry (`when`, `command`, `command/cli`, and the Cobra and Kong front ends)](decisions/0006-PLAN-command-registry.md) | complete |
 | 0007 | MADR | [Bind keys to command IDs through a context-aware keymap engine, with chords, a leader key and VS Code-format user keymaps](decisions/0007-MADR-keymap-engine.md) | accepted; A1, A2 accepted; A3 recorded; A4–A12 accepted; Q8 answered (A4) |
 | 0007 | PLAN | [Implement the keymap engine](decisions/0007-PLAN-keymap-engine.md) | complete |
-| 0008 | MADR | [Find and run anything from one command palette, built on an in-repository fuzzy matcher and asynchronous, scoped providers](decisions/0008-MADR-command-palette.md) | accepted; A1 accepted; A2 recorded; A3 accepted; A4–A9 accepted |
+| 0008 | MADR | [Find and run anything from one command palette, built on an in-repository fuzzy matcher and asynchronous, scoped providers](decisions/0008-MADR-command-palette.md) | accepted; A1 accepted; A2 recorded; A3 accepted; A4–A10 accepted |
 | 0008 | PLAN | [Implement the command palette and the fuzzy matcher](decisions/0008-PLAN-command-palette.md) | in-progress |
 | 0009 | MADR | [Stream agent output through a stable-prefix Markdown engine, a frame scheduler, an input filter and a safe-text sanitizer](decisions/0009-MADR-streaming-content-engine.md) | accepted; A1–A3 accepted; A4 recorded; Q9 open |
 | 0009 | PLAN | [Implement the streaming content engine](decisions/0009-PLAN-streaming-content-engine.md) | proposed |
@@ -51,7 +51,8 @@ it was when they were written
 | 0017 | PLAN | [Implement Python repository scripts: port the ten shell scripts, `go-fuzz` first with the case-6 fix](decisions/0017-PLAN-python-repository-scripts.md) | complete |
 | 0018 | MADR | [Keep the agent's verification tooling in the repository, as one modular Python package under `tools/`](decisions/0018-MADR-python-verification-tools.md) | accepted; A1, A2 accepted and built |
 | 0018 | PLAN | [Implement the Python verification tools](decisions/0018-PLAN-python-verification-tools.md) | complete |
-| 0019 | MADR | [Hold go-tui-lib's exported API to the Go library practices: a runnable example in every package, a stated zero value and concurrency contract on every stateful type, named errors, one logger shape, and no package state, enforced by `internal/conformance`](decisions/0019-MADR-go-library-api-practices.md) | proposed |
+| 0019 | MADR | [Hold go-tui-lib's exported API to the Go library practices: a runnable example in every package, a stated zero value and concurrency contract on every stateful type, named errors, one logger shape, and no package state, enforced by `internal/conformance`](decisions/0019-MADR-go-library-api-practices.md) | accepted |
+| 0019 | PLAN | [Implement the Go library practices: a runnable example in every package, stated contracts, named errors, one logger shape, no package state, and the checks that keep them](decisions/0019-PLAN-go-library-api-practices.md) | proposed |
 
 ## I want to…
 

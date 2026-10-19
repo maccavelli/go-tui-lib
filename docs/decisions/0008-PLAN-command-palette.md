@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-10-11
+date: 2026-10-19
 associated-madr: "0008-MADR-command-palette.md"
 ---
 # Implement the command palette and the fuzzy matcher
@@ -73,6 +73,7 @@ on directly:
 | 6 | `palette/` (pane and keys) | `Picker`, overlay, rendering, `DefaultRules`, consumed commands, mouse, goldens |
 | 7 | `palette/` (providers and completion) | `FromRegistry`, `Recents`, `Static`, `Panes`, `Files`, `WithoutInput` |
 | 8 | `palette/` (arguments and recents) | argument stage from `command.Params`, `Frecency` |
+| 8a | `palette/frecency.go`, `frecency_test.go`, `picker.go`, `options.go`, `engine.go`, `engine_test.go`, `doc.go`, `example_test.go` (new); `fuzzy/index.go`, `fuzzy/example_test.go` (new) | *(2026-10-19, D10)* 0019-MADR D1.1: the examples, a zero `Frecency` ready to use, stated contracts, named errors, `WithLogger(*slog.Logger)` |
 | 9 | `README.md`, `docs/`, `docs/guides/command-palette.md` | documentation, release `v0.13.0`, close-out |
 
 No module is added. `fuzzy` uses the standard library and `x/ansi`.
@@ -490,6 +491,32 @@ the tests below are amended to match.
   * *(2026-10-18, D9)* an `object` parameter is prompted for instead of
     falling through.
 
+### Step 8a: the library practices in `palette` and `fuzzy`
+
+*(2026-10-19, D10.)* The `palette` and `fuzzy` items of
+[0019-MADR-go-library-api-practices.md](0019-MADR-go-library-api-practices.md)
+D1.1, built before Step 9 so that `v0.13.0` ships them, and before
+[0019-PLAN-go-library-api-practices.md](0019-PLAN-go-library-api-practices.md)
+Step 7, whose conformance checks need them. That PLAN's Step 2 holds the
+exact edits, the two example files, the test, the mutations and the
+commands, and this step runs it; the record is written here.
+
+* **MADR A10:** `WithLogger(l *slog.Logger)`; a nil `l` logs nothing.
+* **0019-MADR D2:** `ExamplePicker` (`palette/example_test.go`) and
+  `ExampleMatcher_Rank` (`fuzzy/example_test.go`), moved from Step 9, each
+  run with an `// Output:` comment.
+* **0019-MADR D3, D4:** a zero `Frecency` is ready to use, and its doc
+  says so; `Picker` says its zero value is not usable and that it is not
+  safe for concurrent use.
+* **0019-MADR D5:** `Frecency.WriteTo` names its errors; `NewIndex` and
+  `Index.Update` their panic beyond `math.MaxInt32` candidates.
+* **0019-MADR D10:** `opening` and `search` say why they keep a context.
+* **Test:** `TestFrecencyZeroValue`.
+* **Mutations:** a zero `Frecency`'s half-life, map or maximum not
+  defaulted; the logger `WithLogger` gives is dropped; a nil logger is
+  written to; `ExamplePicker` sees no items; `ExampleMatcher_Rank` ranks
+  worst first.
+
 ### Step 9: documentation, the release and the close-out
 
 * **`docs/guides/command-palette.md`:** opening the palette and binding
@@ -497,8 +524,16 @@ the tests below are amended to match.
   provider and its availability; prefixes; completion pop-ups and their
   ID; persisting recents; the file provider and its `fs.FS`; what
   `CommandConsumer` lets any pane do.
-* **Examples,** compiled and run: `ExamplePicker` and
-  `ExampleMatcher_Rank`.
+* ~~**Examples,** compiled and run: `ExamplePicker` and
+  `ExampleMatcher_Rank`.~~ *(2026-10-19, D10: moved to Step 8a.)*
+* *(2026-10-19, D10)* **Waits for**
+  [0019-PLAN-go-library-api-practices.md](0019-PLAN-go-library-api-practices.md)
+  to be complete. The release notes and `docs/guides/migrating.md` list its
+  changes beside this PLAN's: the stated contracts, the new examples, the
+  named errors, `palette.WithLogger(*slog.Logger)`, a zero `Frecency` that
+  works, `keymap.LoadError.Error` with no `Err`, and the conformance
+  checks. Each is an addition, or a change to an unreleased package, so
+  "additions only" still holds.
 * **Docs tree:** `docs/architecture.md` gains both packages and their
   imports; `docs/guides/building-workspaces.md` gains `CommandConsumer`,
   `Close`, `Theme` and `Bindings`; `docs/glossary.md` its final entries;
@@ -1372,3 +1407,30 @@ rewritten to compile, and is killed by the test.
   run,** as at Steps 5 to 7. The step's diff was read for hostnames,
   account names and real-machine paths, and holds none; that is a
   reading, not the tool's scan.
+
+### Step 8a: the library practices in `palette` and `fuzzy`
+
+*2026-10-19.* The owner committed Step 8 as `221ba62`, then
+[0019-MADR-go-library-api-practices.md](0019-MADR-go-library-api-practices.md)
+as proposed (`879d41e`), and accepted it.
+
+#### Deviations
+
+* **D10 (2026-10-19): the Go library practices, before the release.** An
+  assessment of the library against eight practices for Go shared
+  libraries, at `221ba62`, found seven gaps (0019-MADR F1–F14). Four touch
+  `palette` or `fuzzy`, which no tag has released: no example in either
+  package, which Step 9 planned; a zero `Frecency` that panics on
+  `Record`; `Frecency` and `Picker` stating neither their zero value nor,
+  in the standard library's words, their concurrency; `WriteTo`,
+  `NewIndex` and `Index.Update` not naming their errors or panic; and
+  `WithLogger` taking a `slog.Handler` where `command` takes a
+  `*slog.Logger`.
+  * **Decision** (the owner): "option a, proceed, bring all into scope to
+    be addressed now". 0019-MADR D1.1 puts these items here as Step 8a,
+    before Step 9; MADR A10 changes `WithLogger`; Step 9's examples bullet
+    is struck and moved here, and Step 9 waits for 0019-PLAN.
+  * **Files added to this PLAN's scope:** `palette/example_test.go` and
+    `fuzzy/example_test.go` (new), `palette/doc.go`, `palette/engine.go`,
+    `palette/engine_test.go`, `palette/options.go`, `palette/picker.go`,
+    `palette/frecency.go`, `palette/frecency_test.go` and `fuzzy/index.go`.
