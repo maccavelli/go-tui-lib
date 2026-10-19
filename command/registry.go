@@ -52,7 +52,8 @@ func (e *codedError) ExitCode() int { return e.code }
 
 // Registry holds commands and runs them. Reads walk an immutable snapshot
 // and take no lock; writes copy it and publish a new one. A Registry is
-// safe for use from any goroutine.
+// safe for concurrent use. Its zero value is not usable; call
+// NewRegistry.
 type Registry struct {
 	mu       sync.Mutex // serialises writers, and Attach and detach
 	snap     atomic.Pointer[snapshot]

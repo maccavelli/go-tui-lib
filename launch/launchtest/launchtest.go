@@ -30,7 +30,8 @@ import (
 )
 
 // Terminal is a fake terminal stream: a reader and a writer that say they
-// are a terminal, with a size. It is safe for use from several goroutines.
+// are a terminal, with a size. It is safe for concurrent use. Its zero
+// value is not usable; call NewTerminal.
 type Terminal struct {
 	mu     sync.Mutex
 	ready  *sync.Cond // signalled when input arrives or the terminal closes
@@ -105,7 +106,8 @@ func (t *Terminal) Output() string {
 
 // Pipe is a stream that is not a terminal: input to read, as a redirected
 // standard input gives it, and a writer that keeps what is written, as a
-// redirected standard output takes it.
+// redirected standard output takes it. A Pipe is safe for concurrent use.
+// Its zero value is not usable; call NewPipe.
 type Pipe struct {
 	mu  sync.Mutex
 	in  *strings.Reader

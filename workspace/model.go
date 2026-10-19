@@ -17,6 +17,9 @@ type Bubble[M any] interface {
 // PaneFocusMsg and PaneBlurMsg become calls on the hosted model, found by
 // type assertion or given by an option; every other message reaches the
 // model's own Update.
+//
+// A Model is not safe for concurrent use; the workspace calls it from the
+// program's Update. The zero value hosts the zero M, as Wrap of it does.
 type Model[M Bubble[M]] struct {
 	// M is the hosted model. A program may read and set it between updates.
 	M M

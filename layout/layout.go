@@ -280,7 +280,7 @@ func (p Plan) All() iter.Seq2[PaneID, Rect] {
 
 // Context carries the state and collects the plan while a tree is
 // arranged. A custom Node uses Place for its leaves and Arrange for its
-// children.
+// children. Solve makes a Context; its zero value is not usable.
 type Context struct {
 	state  State
 	plan   *Plan

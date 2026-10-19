@@ -172,7 +172,8 @@ type Resolved struct {
 }
 
 // Keymap is a built set of bindings. It does not change after New, and is
-// safe for concurrent use; Rebuild gives a new one.
+// safe for concurrent use; Rebuild gives a new one. Its zero value is not
+// usable; call New.
 type Keymap struct {
 	settings  Settings
 	defaults  []Default

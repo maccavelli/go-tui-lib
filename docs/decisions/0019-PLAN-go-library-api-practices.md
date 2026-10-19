@@ -2950,3 +2950,47 @@ Record, Step 8a: the patch applied cleanly; the tests and 50 `-race` runs
 of `ExamplePicker` pass; "mutate: 7 killed, 0 survived, 0 errors"; "gates:
 19 passed, 0 failed, 0 skipped in 796s"; apicheck "against v0.12.0, 0
 incompatible change(s)". No deviation.
+
+### Step 3: every stateful type states its contract
+
+*2026-10-19.* The owner committed Step 2 as `e7b31ea` ("committed,
+proceed"). No deviation.
+
+#### What was built
+
+The step's patch, from this PLAN, applied to `e7b31ea` with
+`git apply --check` and `git apply`, both exit 0; `gofmt -l` over the
+eight packages printed nothing. The 13 files and 2 new tests are the
+step's table, unchanged: `Registry`, `Index`, `Matcher`, `Keymap`,
+`Dispatcher`, both `launchtest` types, `Prober`, `termcaptest.Terminal`,
+`Notifier` and `Model` state their zero value and concurrency;
+`layout.Context` says `Solve` makes it; `LoadError.Error` with no `Err`
+returns the place alone.
+
+#### Tests
+
+* `go test ./keymap/ ./termsvc/ ./workspace/ ./command/ ./fuzzy/
+  ./launch/... ./layout/ ./termcap/... -count=1`: ok, each of the ten
+  packages.
+* `TestLoadErrorWithoutErr`, `TestNotifierZeroValue` and
+  `TestModelZeroValue`: PASS, run by name.
+
+#### Mutations
+
+"mutate: 3 killed, 0 survived, 0 errors".
+
+| Mutation | Killed by |
+| :--- | :--- |
+| S3-1 `LoadError.Error` panics without an `Err` | `TestLoadErrorWithoutErr`: a nil-pointer panic at `keymap/vscode_test.go:254` |
+| S3-2 `NewNotifier` sets `policy: Always` | `TestNotifierZeroValue`: `after <nil>: zero's Sequence is "", focus-unknown; NewNotifier's "\a", …`, and the same after the caps and after focus |
+| S3-3 `Wrap` sets a method when it builds | `TestModelZeroValue`: "Wrap of the zero textinput.Model is not the zero Model" |
+
+#### Gates
+
+* **The Windows host,** `--label 19s3` over the step's 15 Go files: "gates:
+  19 passed, 0 failed, 0 skipped in 657s"; `release-check` "261 file(s)
+  clean in 1 module(s)" (283s), `race` 104s, `shuffle` 129s, `lc-all-c`
+  65s. apicheck alone: "against v0.12.0, 0 incompatible change(s)".
+* **The macOS host, the Linux host and the identifier scan: not yet run**
+  (V6). The diff was searched for the local account name, real-machine
+  paths and the mail domains: none.

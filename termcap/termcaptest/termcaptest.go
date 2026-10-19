@@ -169,7 +169,9 @@ type StopMsg struct{}
 // program to quit after StopMsg, unless SetRunTimeout sets another.
 const DefaultRunTimeout = 10 * time.Second
 
-// Terminal is a scripted fake terminal speaking a Profile.
+// Terminal is a scripted fake terminal speaking a Profile. It is safe for
+// concurrent use, except SetRunTimeout, which is called before Run. Its
+// zero value is not usable; call NewTerminal.
 type Terminal struct {
 	profile Profile
 

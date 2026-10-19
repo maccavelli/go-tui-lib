@@ -228,6 +228,10 @@ const (
 // termcap.EnvCaps through Update(termcap.CapsMsg{Caps: …}), and writes
 // Sequence's bytes to the terminal itself
 // (docs/decisions/0014-MADR-native-integration-api.md W2).
+//
+// A Notifier is not safe for concurrent use; the program's Update calls
+// it. The commands it returns may run on any goroutine. The zero value is
+// ready to use, and is NewNotifier() with no options.
 type Notifier struct {
 	protocol Protocol
 	policy   Policy

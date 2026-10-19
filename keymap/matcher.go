@@ -34,7 +34,8 @@ type TimeoutMsg struct{ gen uint64 }
 // binding, chords, and leader sequences, with a timeout (MADR §6). It is
 // a state machine driven by Update, with no goroutine: its one timer is
 // the command Update returns, which Bubble Tea runs. It is not safe for
-// concurrent use; the program's Update calls it.
+// concurrent use; the program's Update calls it. Its zero value is not
+// usable; call NewDispatcher.
 type Dispatcher struct {
 	k       *Keymap
 	path    Path       // the path the pending sequence started on

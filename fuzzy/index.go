@@ -63,7 +63,7 @@ func WithMaxCandidates(n int) IndexOption {
 // Matcher's Normalizer is not applied.
 //
 // An Index is immutable and safe for concurrent use; Update makes the next
-// one.
+// one. Its zero value is not usable; call NewIndex.
 type Index struct {
 	cands  []string
 	folded []string // each candidate, case folded rune by rune

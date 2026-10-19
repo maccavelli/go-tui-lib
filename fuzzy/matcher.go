@@ -30,7 +30,7 @@ type term struct {
 }
 
 // Matcher is a compiled query. It is immutable after NewMatcher and safe
-// for concurrent use.
+// for concurrent use. Its zero value is not usable; call NewMatcher.
 type Matcher struct {
 	query      string
 	terms      []term

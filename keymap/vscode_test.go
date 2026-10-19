@@ -241,6 +241,22 @@ func TestLoadShapes(t *testing.T) {
 	}
 }
 
+// TestLoadErrorWithoutErr: a LoadError with no Err says where, and does
+// not panic (docs/decisions/0019-MADR-go-library-api-practices.md D3).
+func TestLoadErrorWithoutErr(t *testing.T) {
+	for _, c := range []struct {
+		e    LoadError
+		want string
+	}{
+		{LoadError{File: "k.json", Line: 2, Col: 3, Pointer: "/0/key"}, "keymap: k.json:2:3 (/0/key)"},
+		{LoadError{}, "keymap:"},
+	} {
+		if got := c.e.Error(); got != c.want {
+			t.Errorf("Error() = %q; want %q", got, c.want)
+		}
+	}
+}
+
 // TestLoadErrorText: the message names as much of the place as is known,
 // and Unwrap is the error there. A reader's error is a *LoadError naming
 // the file.

@@ -26,7 +26,7 @@ type LoadError struct {
 }
 
 // Error is "keymap: file:line:col (pointer): err", as much of the place as
-// is known.
+// is known. With no Err, it is the place alone.
 func (e *LoadError) Error() string {
 	var b strings.Builder
 	b.WriteString("keymap: ")
@@ -39,6 +39,9 @@ func (e *LoadError) Error() string {
 	}
 	if e.Pointer != "" {
 		fmt.Fprintf(&b, " (%s)", e.Pointer)
+	}
+	if e.Err == nil {
+		return strings.TrimSuffix(b.String(), " ")
 	}
 	if b.Len() > len("keymap: ") {
 		b.WriteString(": ")

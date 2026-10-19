@@ -140,6 +140,9 @@ func WithConsoleHost(f func() (classic, ok bool)) Option {
 // By default it subscribes to mode 2031 once the terminal supports it, so
 // the program must restore the terminal before it exits: quit with Quit,
 // or send Restore's bytes first.
+//
+// A Prober is not safe for concurrent use; the program's Update calls it.
+// Its zero value is not usable; call NewProber.
 type Prober struct {
 	timeout      time.Duration
 	added        []Query
