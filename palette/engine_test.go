@@ -150,7 +150,7 @@ func (l *loop) handle(m tea.Msg) {
 			l.do(c)
 		}
 	default:
-		if h, ok := m.(hitsMsg); ok && l.e.cur != nil && h.gen == l.e.cur.gen {
+		if h, ok := m.(hitsMsg); ok && l.e.cur != nil && h.s == l.e.cur {
 			l.batches = append(l.batches, hitCount(h))
 		}
 		cmd, ok := l.e.update(m)
@@ -228,8 +228,8 @@ func collect(cmd tea.Cmd) []tea.Msg {
 	return out
 }
 
-// TestStaleBatchDropped: a batch of an earlier generation that reaches
-// update after a new keystroke is dropped.
+// TestStaleBatchDropped: a batch of an earlier keystroke's search that
+// reaches update after a new keystroke is dropped.
 func TestStaleBatchDropped(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		l := newLoop(t)
@@ -246,6 +246,35 @@ func TestStaleBatchDropped(t *testing.T) {
 			t.Errorf("after a stale batch the results are %q; want [beta]", got)
 		}
 		l.e.end()
+	})
+}
+
+// TestTwoEngines: two pickers open at once, as a palette and a completion
+// pop-up, are each given the other's batches, since the workspace gives
+// every open overlay a message it does not know; each drops the other's
+// (docs/decisions/0008-MADR-command-palette.md A6). Both count their
+// searches from the first, so a generation number alone could not tell
+// them apart.
+func TestTwoEngines(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a, b := newLoop(t), newLoop(t)
+		a.e.register(words("a0", "alpha"), Availability{})
+		a.e.register(words("a1", "apple"), Availability{})
+		b.e.register(words("b0", "beta"), Availability{})
+		a.e.begin(nil)
+		b.e.begin(nil)
+		fromA := collect(a.e.query("a"))
+		b.query("b")
+		b.finish()
+		for _, m := range fromA {
+			b.handle(m)
+		}
+		b.settle()
+		if got := texts(b.e.results()); !slices.Equal(got, []string{"beta"}) {
+			t.Errorf("after the other picker's batch the results are %q; want [beta]", got)
+		}
+		a.e.end()
+		b.e.end()
 	})
 }
 

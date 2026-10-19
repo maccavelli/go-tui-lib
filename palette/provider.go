@@ -82,8 +82,10 @@ type Hit struct {
 	ID string
 	// Text is the line shown and matched.
 	Text string
-	// Ranges are the matched byte ranges of Text, filled for drawn hits
-	// only.
+	// Ranges are the matched byte ranges of Text, on grapheme cluster
+	// boundaries. A provider usually leaves them empty: the palette finds
+	// them with the query's Matcher for the rows it draws, and no others.
+	// A provider that matched Text some other way may set them.
 	Ranges []fuzzy.Range
 	// Score is how well Text matched the query.
 	Score fuzzy.Score

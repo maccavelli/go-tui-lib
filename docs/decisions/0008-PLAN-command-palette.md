@@ -330,7 +330,9 @@ and this repository's `workspace`, `command`, `when`, `keymap`, `theme`,
 *2026-10-12 (D1, MADR A4 item 2):* `lipgloss.StyleRanges` cuts in grapheme
 width whatever the workspace measures with. Where the palette cuts a
 highlighted row is decided by an amendment of MADR A4 item 2 before this
-step starts, and this step is amended to match.
+step starts, and this step is amended to match. *2026-10-18:* decided,
+option (a) (the owner, "option a, proceed"); the highlights bullet and
+the tests below are amended to match.
 
 * MADR §7 with A3 items 1–4, 9, 11 and 12:
   * `NewPicker(w, opts...)`, `Register`, `Open(...OverlayOption)`
@@ -340,17 +342,22 @@ step starts, and this step is amended to match.
     `CommandConsumer`, `EscConsumer` and `Cursorer`;
   * the `textinput.Model` held directly, with `Prompt` and the placeholder
     from `glyph` and the options;
-  * the results window, help line and count, highlights with `fuzzy.Cells`
-    and `lipgloss.StyleRanges` in `w.WidthMethod()`, the selected-row
+  * the results window, help line and count, ~~highlights with `fuzzy.Cells`
+    and `lipgloss.StyleRanges` in `w.WidthMethod()`,~~ *(2026-10-18, MADR
+    A4 item 2 (a):* highlights styled on the bytes of each `fuzzy.Range`,
+    after the row is truncated and its ranges clipped to the bytes the cut
+    kept; no `fuzzy.Cells` or `lipgloss.StyleRanges`*)*, the selected-row
     marker, danger badges, `Disabled` rows, truncation with `Ellipsis`
-    through `internal/sanitize`'s `Truncate`;
+    through `internal/sanitize`'s `Truncate` in `w.WidthMethod()`;
   * `sanitize.Line` on every hit's text fields and provider names;
   * hints from `w.Bindings().Shortcut` for drawn rows with a `Command` and
     no `Hint`;
   * `DefaultRules()`, the navigation commands consumed, and
     `OpenCommand`;
-  * accept: `Hit.Run(args)` on the loop, the recents record, and
+  * accept: `Hit.Run(args)` on the loop, ~~the recents record,~~ and
     `workspace.Close`; a disabled hit shows its reason and does not run;
+    *(2026-10-18, D4: the recents record moves to Step 8, with
+    `Frecency`; until Step 8's argument stage, `Run` is called with nil)*;
   * the mouse: the wheel scrolls, a click runs a row.
 * **Tests, through a real `workspace.Workspace` with
   `workspace.DefaultRules()` and `palette.DefaultRules()`:**
@@ -371,6 +378,10 @@ step starts, and this step is amended to match.
     visible text;
   * the hint is the key from the path at open, and follows `SetBindings`;
   * only visible rows are matched for ranges;
+  * *(2026-10-18, MADR A4 item 2 (a))* under `WcWidth` and under
+    `GraphemeWidth`, a row with a ZWJ family before the match draws the
+    match, and only the match, highlighted; a match in the truncated part
+    of a row is not highlighted;
   * the cursor is the input's, offset into the overlay;
   * the wheel scrolls, and a click runs the row under it.
 * **Golden frames** across the matrix {colour, no colour} × {UTF-8,
@@ -428,6 +439,10 @@ step starts, and this step is amended to match.
   `command.Params`; `Frecency`, `NewFrecency`, `FrecencyOption`
   (`WithHalfLife`, `WithMaxEntries`), `Record`, `Score`, `WriteTo`,
   `ReadFrom`, and `ErrRecentsVersion`.
+* *(2026-10-18, D4, moved here from Step 6)* `WithRecents(*Frecency)`,
+  and the `Picker` recording an accepted hit's ID in it; a test that
+  accepting a hit records its ID, and that a hit not accepted is not
+  recorded; the mutation "accept does not record".
 * **Tests:**
   * a command with string, integer, boolean and enum parameters is
     prompted in order; `Required` and `Default` hold; a bad integer, and
@@ -884,3 +899,183 @@ killed, 0 survived, 0 errors". The plan's five come first.
 * **Identifier scan: not yet run,** for the same reason. The step's diff
   was read for hostnames, account names and real-machine paths, and holds
   none; that is a reading, not the tool's scan.
+
+### Step 6: `palette`, the pane and its keys
+
+*2026-10-18.* The owner committed Step 5 as `c273ad7`, chose MADR A4 item
+2 option (a) ("option a, proceed"), and the recommended resolution of D3
+and D4 ("recommended for both, proceed").
+
+#### Deviations
+
+* **D3 (2026-10-18): two open pickers take each other's batches, and one
+  can panic.** Found while designing the `Picker`, before its code: the
+  workspace broadcasts a message it has no case for to every open overlay
+  (`workspace/workspace.go:583`), and Step 5's engine tells its batches
+  apart only by a generation number, which every engine starts at 1. In a
+  scratch clone of `c273ad7`, two engines open at once, the second given
+  the first's batch: "panic: runtime error: index out of range [1] with
+  length 1", in `engine.clean`. Step 5's tests never had two engines open.
+  * **Decision** (the owner): each batch and debounced start carries a
+    pointer to its search, and `update` takes it only from its current
+    search; the generation counter goes. A test gives one engine's batch
+    to another and requires it dropped, with a mutation that removes the
+    check. [0008-MADR-command-palette.md](0008-MADR-command-palette.md)
+    gains A6.
+  * **Files:** `palette/engine.go` and `palette/engine_test.go`, already
+    under this step's `palette/`.
+* **D4 (2026-10-18): Step 6 cannot record a recent.** Its accept bullet
+  records the hit in the recents, but `Frecency` is built in Step 8, and
+  `WithRecents` (MADR A3 item 7) was given to no step.
+  * **Decision** (the owner): the recents record and `WithRecents` move
+    to Step 8; Step 6's accept runs the hit and closes. Step 6's golden
+    frame "an empty query with recents" draws the hits a `Discoverer`
+    lists. Both steps are annotated above. No MADR change: no decision
+    moves, only the step that builds it.
+  * **Files:** none added.
+* **D5 (2026-10-18): an overlay is never told it was closed.** Found
+  while designing the `Picker`'s close: `closeOverlay` sends `PaneBlurMsg`
+  and then removes the overlay, and `removeOverlay` "sends no message"
+  (`workspace/overlay.go`); a modal overlay pushed above sends the same
+  `PaneBlurMsg` to the one beneath, which stays open; a non-modal overlay
+  is sent nothing. A picker closed by esc with a provider still running
+  would never cancel its search: the provider's goroutine blocks once its
+  channel is full, against MADR A3 item 13.
+  * **Decision** (the owner, "option 1"): `workspace.OverlayClosedMsg{ID}`
+    goes to an overlay's pane whenever the workspace removes it, after any
+    `PaneBlurMsg` and after the removal; the `Picker` ends its search on
+    it. [0008-MADR-command-palette.md](0008-MADR-command-palette.md)
+    gains A7.
+  * **Files added to this step:** `workspace/overlay.go`, a test file
+    under `workspace/`, and `docs/glossary.md`'s `workspace` row.
+  * **Tests and mutations added:** each of esc, `Pop`, `Close` and a
+    replacing `Push` sends the message once, after the removal, and a
+    covered overlay is sent none; the mutations "no message on `Pop`" and
+    "no message when replaced".
+
+#### What was built
+
+* **`workspace/overlay.go`** (D5): `OverlayClosedMsg{ID}`, sent through
+  the pane's `Update` by `closeOverlay`, the path of esc, `Pop` and
+  `Close`, after the `PaneBlurMsg` and the removal, and by a `Push` that
+  replaces an open overlay, before the new one's `SizeMsg`.
+* **`palette/engine.go`** (D3): `hitsMsg` and `startMsg` carry their
+  `*search`, and `update` takes one only from `e.cur`; the generation
+  counter is removed. `listingPrefixes` and `matcher` serve the `Picker`.
+* **`palette/options.go`:** `WithGOOS` (default `runtime.GOOS`) and
+  `WithPlaceholder`; `OverlayOption`, opaque, with `WithID` (default
+  `DefaultID`, "palette"), `WithAnchor` and `WithSize` (default
+  `DefaultWidth` by `DefaultHeight`, 80 by 16).
+* **`palette/picker.go`:**
+  * `DefaultRules()`: ctrl+p to `palette.open` globally with
+    `!workspace.modal`; in `kind:picker`, up and ctrl+p, down and ctrl+n,
+    pgup, pgdown, enter and tab to the navigation commands.
+  * `NewPicker`, `Register`, `Open` (the key path and when context read
+    before the push; an open picker under another ID closed first),
+    `OpenCommand` (`command.MustNew`, `UI`, `Loop`, the caller's options
+    after).
+  * The `Picker` is a `workspace.Pane`, `KeyContexter`, `CommandConsumer`
+    (while open and not closing), `EscConsumer` (while the query is not
+    empty) and `Cursorer` (the input's, real, not virtual).
+  * The input is a `textinput.Model` with the `Prompt` glyph, the `Mask`
+    glyph as its echo character, the theme's styles, and `fuzzy.MaxQuery`
+    as its limit.
+  * Each row: the `Focus` marker on the selected row, with bold; the text
+    cut with `internal/sanitize`'s `Truncate` in `w.WidthMethod()` and the
+    `Ellipsis`; the match styled on its bytes (MADR A4 item 2 (a)), with
+    `Accent` and an underline, from the hit's own `Ranges` or, for a
+    drawn row only, `Matcher.Match`; a badge in words for a disabled hit
+    and for a mutating or destructive one; the hint, `Hit.Hint` or
+    `Bindings().Shortcut` on the path at open. Under `ByProvider`, a bold
+    muted header before each group; after the hits, a muted row naming
+    each failed provider.
+  * The help line: the selected hit's `Help`, or a disabled hit's reason,
+    and the count, "k of n", ", searching" with the `Ellipsis` while a
+    provider runs, or "no matches".
+  * Accept runs `Hit.Run(nil)` (D4), ends the search, and returns
+    `workspace.Close`; a disabled hit sets the reason; a prefix "?" listed
+    fills the input. `OverlayClosedMsg` ends the search (D5). The wheel
+    moves the rows by one, keeping the selection among them; a left click
+    runs the hit under it.
+* **`docs/glossary.md`:** `Picker`, `OverlayOption` under `palette`, and
+  `OverlayClosedMsg` under `workspace`, checked first with
+  `tools.verify names`: "3 planned name(s), clean".
+* **`palette/provider.go`:** `Hit.Ranges`'s documentation says who fills
+  them: the palette, for the rows it draws, unless the provider set them.
+
+#### Tests
+
+* **`palette/picker_test.go`,** 16 tests through a real
+  `workspace.Workspace` with `workspace.DefaultRules()` and
+  `palette.DefaultRules()`, in `testing/synctest`, each command run in a
+  goroutine and each message given to the workspace, as Bubble Tea does:
+  `TestOpenKey`, `TestPickerKeys`, `TestBurstOrder`, `TestEsc`,
+  `TestClosedEndsSearch`, `TestUserRebind`, `TestWithoutRules`,
+  `TestThemeFollows`, `TestEscapeSequenceRow`, `TestHintFromOpenPath`,
+  `TestOnlyVisibleRowsMatched`, `TestHighlightWidths` (under `WcWidth`
+  and `GraphemeWidth`), `TestProviderRanges`, `TestCursor`, `TestMouse`,
+  `TestDisabled` and `TestPrefixAccept`. `TestMouse` draws a frame first:
+  the workspace hit-tests the mouse against the frame drawn last.
+* **`palette/engine_test.go`:** `TestTwoEngines` (D3).
+* **`workspace/closed_test.go`:** `TestOverlayClosedMsg` (esc, `Pop`,
+  `Close` and a replacing `Push`, modal; esc and `Pop`, not modal) and
+  `TestCoveredOverlayNotClosed` (D5).
+* **Golden frames,** `palette/golden_test.go`, 64 files under
+  `palette/testdata/golden/`: recents, highlights, truncated, danger,
+  disabled, error, searching and hint, across {colour, none} × {UTF-8,
+  ASCII} at 60 and 100 columns, each line checked with `tuitest.Fits`.
+  Read before commit. Bold and underline stay without colour. lipgloss
+  renders an underlined string one character at a time, so a match's
+  escape codes repeat for each character; `fuzzy` gives one range for the
+  match ("fi" in "fixture.go": `[{0 2}]`).
+
+#### Fixed within the step
+
+The first full gate run failed two gates on this step's code, and was
+stopped once, early, because a change landed while it read the tree:
+`modernize`, a composite literal `go fix` names the promoted fields of
+(applied with `go fix ./palette/`); and `release-check`'s golangci-lint,
+five gocritic `evalOrder` (`return p, p.method(...)`, where the method
+changes `p`; the command is now taken first), revive's "exported const
+DefaultHeight should have its own declaration", and staticcheck's ST1018
+on the ZWJ family in `TestHighlightWidths`. The test had been written with
+`‍` escapes, which the file-writing tool turned into the characters;
+a script in the scratch directory escaped them again, and asserted it
+found two. The mutations and every gate ran again on the fixed code.
+
+#### Mutations
+
+Through `python3 -m tools.verify mutate`, each on a copy: "mutate: 13
+killed, 0 survived, 0 errors". The plan's seven come first.
+
+| Mutation | Killed by |
+| :--- | :--- |
+| the selected row loses its glyph marker | `TestFramesGolden`: "picker-recents color.utf8.60: line 2 differs", and every frame's selected row |
+| highlights use rune indexes | `TestHighlightWidths`, both methods: the family row broken mid-sequence, "want only file highlighted" |
+| `esc` closes with a non-empty query | `TestEsc`: `after the first esc the query is "it" and the overlays []; want it cleared and still open` |
+| truncation counts bytes | `TestHighlightWidths`: `the truncated row is "  zzzz…zz"; want it cut with no highlight` (no ellipsis) |
+| `ConsumesCommand` returns false | `TestPickerKeys`: "after down the selection is 0; want 1", and the moves as `RequestMsg`s |
+| `sanitize.Line` is skipped | `TestEscapeSequenceRow`: "the view has 15 rows; want 14" |
+| the hint uses the overlay's path, not the one at open | `TestHintFromOpenPath`: `the row is "> run x"; want it to end with the hint "ctrl+k"` |
+| a hit's own ranges are ignored | `TestProviderRanges`: `the row is "> abcdef"; want the hit's own range highlighted` |
+| a range outside the text is drawn | `TestProviderRanges`: `the row is "  ghi[j]"; want the ranges outside the text skipped` |
+| D3: a batch is taken from any search | `TestTwoEngines`: "panic: runtime error: index out of range [1] with length 1" |
+| D5: no `OverlayClosedMsg` on `Pop`, esc or `Close` | `TestOverlayClosedMsg`: "the pane was told []; want one OverlayClosedMsg for dlg" |
+| D5: no `OverlayClosedMsg` when replaced | `TestOverlayClosedMsg/replaced`: the same |
+| D5: the picker ignores `OverlayClosedMsg` | `TestClosedEndsSearch`: "closing cancelled 0 searches and stopped 0 times; want 1 and 1", then synctest's "deadlock: main bubble goroutine has exited but blocked goroutines remain" |
+
+#### Gates
+
+* **The Windows host,** through `python3 -m tools.verify gates --label
+  p8s6b` over the step's files, the default list: "gates: 19 passed, 0
+  failed, 0 skipped in 674s"; `release-check` "247 file(s) clean in 1
+  module(s)" (372s), `race` 86s, `shuffle` 96s, `lc-all-c` 49s, `vuln`
+  "No vulnerabilities found". `apicheck` alone: "against v0.12.0, 0
+  incompatible change(s)"; every change is an addition.
+  `internal/conformance` passed on its own before the run, and inside
+  `release-check`.
+* **The macOS host and the Linux host: not yet run,** and the
+  **identifier scan: not yet run,** as at Step 5: this host has no
+  `verify.json`. The step's diff was read for hostnames, account names and
+  real-machine paths, and holds none; that is a reading, not the tool's
+  scan.

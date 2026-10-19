@@ -74,6 +74,7 @@ func (w *Workspace) Push(o Overlay) tea.Cmd {
 	was := w.focusTarget()
 	var cmds []tea.Cmd
 	if i := w.overlayIndex(o.ID); i >= 0 {
+		old := w.overlays[i]
 		if was == (focusTarget{overlay: true, id: o.ID}) {
 			// The replaced overlay had the keyboard: it loses it now, and
 			// nothing beneath gains it in between.
@@ -81,6 +82,7 @@ func (w *Workspace) Push(o Overlay) tea.Cmd {
 			was = focusTarget{}
 		}
 		w.removeOverlay(i)
+		cmds = append(cmds, tellClosed(old))
 	}
 	w.overlays = append(w.overlays, o)
 	w.dirty = true
@@ -111,16 +113,36 @@ type closeMsg struct{ id string }
 // item 3).
 func Close(id string) tea.Msg { return closeMsg{id: id} }
 
-// closeOverlay closes overlay i, moving the keyboard on if it had it.
+// OverlayClosedMsg tells an overlay's pane that the workspace closed the
+// overlay ID: by esc, Pop, Close, or a Push that replaced it. It comes
+// after the PaneBlurMsg an overlay with the keyboard is sent, and after the
+// overlay is removed, so a picker ends its work here, whether it was modal
+// or not (docs/decisions/0008-MADR-command-palette.md A7). A modal overlay
+// covered by another is sent PaneBlurMsg and stays open; only this message
+// says it closed.
+type OverlayClosedMsg struct {
+	ID string
+}
+
+// closeOverlay closes overlay i, moving the keyboard on if it had it, and
+// tells its pane.
 func (w *Workspace) closeOverlay(i int) tea.Cmd {
+	o := w.overlays[i]
 	was := w.focusTarget()
 	var cmd tea.Cmd
-	if was == (focusTarget{overlay: true, id: w.overlays[i].ID}) {
+	if was == (focusTarget{overlay: true, id: o.ID}) {
 		cmd = w.lose(was)
 		was = focusTarget{}
 	}
 	w.removeOverlay(i)
-	return tea.Batch(cmd, w.moveFocus(was))
+	return tea.Batch(cmd, tellClosed(o), w.moveFocus(was))
+}
+
+// tellClosed sends o's pane OverlayClosedMsg, now that o is no longer open,
+// and returns its command.
+func tellClosed(o Overlay) tea.Cmd {
+	_, cmd := o.Pane.Update(OverlayClosedMsg{ID: o.ID})
+	return cmd
 }
 
 // removeOverlay removes overlay i and forgets its size and its cached

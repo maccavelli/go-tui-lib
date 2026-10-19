@@ -57,16 +57,19 @@ type startState struct {
 	err  error
 }
 
-// search is one generation: one keystroke's query, its context, which the
-// next keystroke cancels, and the channel its providers send on.
+// search is one keystroke's query, its context, which the next keystroke
+// cancels, and the channel its providers send on. Its messages carry a
+// pointer to it, so a picker takes only its own current search's: the
+// workspace gives every open overlay every message it does not know
+// (docs/decisions/0008-MADR-command-palette.md A6).
 type search struct {
-	gen     uint64
-	ctx     context.Context
-	cancel  context.CancelFunc
-	ch      chan event
-	in      Input
-	empty   bool // the query is empty: Discoverers list
-	pending int  // providers not yet done; read and written on the loop
+	ctx      context.Context
+	cancel   context.CancelFunc
+	ch       chan event
+	in       Input
+	empty    bool // the query is empty: Discoverers list
+	prefixes bool // the query is "?", and the hits are the prefixes
+	pending  int  // providers not yet done; read and written on the loop
 }
 
 // event is a hit, or a provider's end, sent from a provider's goroutine.
@@ -78,15 +81,15 @@ type event struct {
 	err  error
 }
 
-// hitsMsg carries one batch of a generation's events to the event loop.
+// hitsMsg carries one batch of a search's events to the event loop.
 type hitsMsg struct {
-	gen    uint64
+	s      *search
 	events []event
 }
 
 // startMsg starts a debounced provider's search, once its wait is over.
 type startMsg struct {
-	gen uint64
+	s   *search
 	src int
 }
 
@@ -105,7 +108,6 @@ type engine struct {
 	log     *slog.Logger // nil without WithLogger
 	sources []source
 	open    *opening
-	gen     uint64
 	cur     *search
 	hits    []kept
 	ids     map[string]int // a hit's ID to its index in hits
@@ -181,7 +183,7 @@ func (e *engine) reset() {
 	e.failed = e.failed[:0]
 }
 
-// query starts a new generation for text, cancelling the previous one, and
+// query starts a new search for text, cancelling the previous one, and
 // returns the commands that bring its hits to Update.
 func (e *engine) query(text string) tea.Cmd {
 	if e.open == nil {
@@ -190,18 +192,18 @@ func (e *engine) query(text string) tea.Cmd {
 	if e.cur != nil {
 		e.cur.cancel()
 	}
-	e.gen++
 	e.reset()
 	e.failed = append(e.failed, e.open.broken...)
 	scope, rest, prefixed := e.scope(text)
 	ctx, cancel := context.WithCancel(e.open.ctx)
 	s := &search{
-		gen: e.gen, ctx: ctx, cancel: cancel, ch: make(chan event, queue),
+		ctx: ctx, cancel: cancel, ch: make(chan event, queue),
 		in:    Input{Text: rest, Matcher: fuzzy.NewMatcher(rest), WhenContext: e.open.wc},
 		empty: rest == "",
 	}
 	e.cur = s
 	if !prefixed && text == prefixList && e.listPrefixes() {
+		s.prefixes = true
 		return nil
 	}
 	var cmds []tea.Cmd
@@ -319,7 +321,7 @@ func (s *search) wait(i int, d time.Duration) tea.Cmd {
 		defer t.Stop()
 		select {
 		case <-t.C:
-			return startMsg{gen: s.gen, src: i}
+			return startMsg{s: s, src: i}
 		case <-s.ctx.Done():
 			return nil
 		}
@@ -331,7 +333,7 @@ func (s *search) wait(i int, d time.Duration) tea.Cmd {
 // providers are all done. A cancelled search sends nothing.
 func (s *search) drain(pending int) tea.Cmd {
 	return func() tea.Msg {
-		m := hitsMsg{gen: s.gen}
+		m := hitsMsg{s: s}
 		hits, done := 0, 0
 		take := func(ev event) {
 			m.events = append(m.events, ev)
@@ -363,12 +365,13 @@ func (s *search) drain(pending int) tea.Cmd {
 	}
 }
 
-// update takes the engine's own messages, and reports whether msg was one.
-// A message of an earlier generation is dropped.
+// update takes the palette's messages, and reports whether msg was one. A
+// message of any search but the current one, an earlier keystroke's or
+// another picker's, is dropped.
 func (e *engine) update(msg tea.Msg) (tea.Cmd, bool) {
 	switch m := msg.(type) {
 	case hitsMsg:
-		if e.cur == nil || m.gen != e.cur.gen {
+		if e.cur == nil || m.s != e.cur {
 			return nil, true
 		}
 		e.merge(m.events)
@@ -377,7 +380,7 @@ func (e *engine) update(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		return nil, true
 	case startMsg:
-		if e.cur == nil || m.gen != e.cur.gen {
+		if e.cur == nil || m.s != e.cur {
 			return nil, true
 		}
 		e.run(e.cur, m.src)
@@ -501,3 +504,15 @@ func (e *engine) failures() []string {
 
 // running reports whether a provider of this search is not yet done.
 func (e *engine) running() bool { return e.cur != nil && e.cur.pending > 0 }
+
+// listingPrefixes reports whether the kept hits are the prefixes "?"
+// lists, whose Text is the prefix.
+func (e *engine) listingPrefixes() bool { return e.cur != nil && e.cur.prefixes }
+
+// matcher is the current search's compiled query, or nil.
+func (e *engine) matcher() *fuzzy.Matcher {
+	if e.cur == nil {
+		return nil
+	}
+	return e.cur.in.Matcher
+}

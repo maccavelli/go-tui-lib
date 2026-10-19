@@ -872,6 +872,9 @@ recommendation, so items 1 to 3 stand as written.
 *Status: item 1 accepted (2026-10-12), the owner's choice; item 2 open,
 decided before
 [0008-PLAN-command-palette.md](0008-PLAN-command-palette.md) Step 6.*
+*2026-10-18: item 2's options are written out below, (a) recommended;
+it stays open until the owner chooses.* *Later on 2026-10-18: item 2
+accepted, option (a), the owner's choice ("option a, proceed").*
 Found in Step 3 (its D1). The Context's "`Method` has `StringWidth` and
 `Cut`" holds for the names, not for `Cut`'s result under `WcWidth`.
 
@@ -915,6 +918,72 @@ Found in Step 3 (its D1). The Context's "`Method` has `StringWidth` and
 2. **Where the palette cuts a highlighted row:** open. Step 6 does not
    start until it is decided, by an amendment of this item.
 
+   *Proposed 2026-10-18, for the owner's choice; Step 6 waits on it.*
+   **Decided (the owner, 2026-10-18): option (a).** The palette styles
+   the bytes of each match, and measures cells only to truncate.
+
+   **Measured.** A probe in a scratch module outside the repository, on
+   x/ansi v0.11.8, lipgloss v2.0.6 and this repository's `fuzzy` at
+   `c273ad7`, highlighted "file" in `ab👨‍👩‍👧cd file` (one ZWJ family),
+   with a style that brackets the text it is given, so the highlighted
+   bytes can be read without a terminal. `fuzzy.Range` is in bytes, on
+   cluster boundaries: the match is `{23 27}`.
+
+   | Way | Under `WcWidth` | Under `GraphemeWidth` |
+   | :--- | :--- | :--- |
+   | §7 and A3 as written: `fuzzy.Cells` in the workspace's method, then `lipgloss.StyleRanges` | `ab👨‍👩‍👧cd file[]`: cells `{11 15}`, past the row's 11 grapheme cells, so nothing is highlighted | `ab👨‍👩‍👧cd [file]` |
+   | `fuzzy.Cells` under `GraphemeWidth` always, then `StyleRanges` | `ab👨‍👩‍👧cd [file]` | `ab👨‍👩‍👧cd [file]` |
+   | the bytes of each range styled in place | `ab👨‍👩‍👧cd [file]` | `ab👨‍👩‍👧cd [file]` |
+
+   The newest releases on 2026-10-18 are still x/ansi v0.11.9 and
+   lipgloss v2.0.6 (`go list -m -versions`), the ones item 1 found the
+   defects in.
+
+   **Options.**
+
+   * **(a) Recommended: style the bytes, cut in cells only to truncate.**
+     A drawn row is cut first, with `internal/sanitize`'s `Truncate` in
+     `w.WidthMethod()` and the `Ellipsis` tail, as every other row in the
+     library is (AGENTS.md, TUI rule 5). The hit's `Ranges` are clipped to
+     the bytes the cut kept, so a match in the cut part is not
+     highlighted (§7). Each kept range, `text[r.Start:r.End]`, is rendered
+     with the highlight style, and the text between them is written as it
+     is. No cell range and no `ansi.Cut` is involved, so the highlight
+     cannot drift under either method, and `lipgloss.StyleRanges` is not
+     used. `fuzzy.Cells` stays for programs that need cells; the palette
+     does not call it. For: it is exact by construction, it uses only the
+     cutter the width rule already names, and it needs no upstream fix.
+     Against: the palette writes a few lines that `StyleRanges` would
+     have given it. Under `WcWidth` the cutter goes rune by rune
+     (0014-PLAN-hardening Step 9, D8), so a cut can end inside a cluster.
+     A range is then clipped at that byte, and the highlight covers the
+     part of the cluster that is drawn.
+   * **(b) `fuzzy.Cells` under `GraphemeWidth` always, then
+     `StyleRanges`.** For: it keeps §7's `StyleRanges`, and is right
+     today. Against: it is right only because lipgloss v2.0.6 happens to
+     cut in grapheme width (`ranges.go:25-33`). Nothing in lipgloss's API
+     promises that, so a lipgloss release that cut by a method would move
+     every highlight, and only the `WcWidth` goldens would notice. It also
+     contradicts A1's correction 1, that highlights measure with the
+     workspace's method.
+   * **(c) Wait for upstream:** a fixed `WcWidth.Cut` in x/ansi, and a
+     `StyleRanges` that takes a method in lipgloss. For: the code then
+     reads as §7 does. Against: neither exists in any release, and Step 6
+     waits with no date.
+   * **(d) A method-aware cell cutter of our own, in place of
+     `StyleRanges`.** For: it keeps highlights in cells. Against: it
+     rebuilds by cell positions what (a) gets from the bytes directly,
+     with more code and its own edge cases, and fixes nothing (a) leaves
+     wrong.
+
+   **If chosen, (a) changes:** §7's "Highlights" bullet and A3's mention
+   of `StyleRanges` are read as (a). 0008-PLAN Step 6 replaces "highlights
+   with `fuzzy.Cells` and `lipgloss.StyleRanges` in `w.WidthMethod()`"
+   with the byte styling above, and gains a test: under `WcWidth` and
+   under `GraphemeWidth`, a row with a ZWJ family before the match draws
+   the match, and only the match, highlighted. Its mutations "highlights
+   use rune indexes" and "truncation counts bytes" stand.
+
 ### A5 (2026-10-18): the `goroutineleak` profile is blind inside a synctest bubble
 
 *Status: accepted (2026-10-18),* the owner's choice ("option 1").
@@ -953,6 +1022,80 @@ Step 5 (its D2). It corrects A3 item 13, and adds to A3's fact on
    that test fail too.
 3. **Not chosen:** synctest alone, which leaves nothing checking leaks
    outside a bubble.
+
+### A6 (2026-10-18): a batch is its search's, not its generation's
+
+*Status: accepted (2026-10-18),* the owner's choice ("recommended for
+both"). Found before
+[0008-PLAN-command-palette.md](0008-PLAN-command-palette.md) Step 6 (its
+D3). It corrects §4's "Streaming into Bubble Tea".
+
+**Found.**
+
+1. **The workspace broadcasts what it does not know.** A message `Update`
+   has no case for goes to every pane and every open overlay
+   (`workspace/workspace.go:583`, `Broadcast`). The palette's batches are
+   such messages, so every open picker is given every picker's batches.
+2. **A generation does not say whose it is.** §4 numbers each keystroke's
+   search, and `Update` drops a batch whose number is not current. Every
+   picker counts from 1, so a second picker open at once, as a completion
+   pop-up beside the palette (A3 item 6), takes the first's batch as its
+   own.
+3. **Measured.** In a scratch clone of `c273ad7`, two engines open at
+   once, the second given the first's batch: "panic: runtime error: index
+   out of range [1] with length 1", in the engine's `clean`, which looked
+   up the first engine's provider index among the second's providers.
+
+**Decided.**
+
+1. **Each message names its search.** A batch, and a debounced provider's
+   start, carry a pointer to the search that made them, and `Update` takes
+   one only when that search is its current one. The generation counter is
+   removed: a search pointer is unique to its picker and its keystroke, and
+   a new keystroke or a reopening makes a new one. §4's steps read with
+   "the search" for "the generation".
+2. **Not chosen:** wrapping each message for its overlay with
+   `workspace.To`. It ties the engine to the workspace, and a message that
+   arrives after the picker is reopened under the same ID still needs the
+   check above.
+
+### A7 (2026-10-18): the workspace tells an overlay it was closed
+
+*Status: accepted (2026-10-18),* the owner's choice ("option 1"). Found
+before [0008-PLAN-command-palette.md](0008-PLAN-command-palette.md)
+Step 6's `Picker` was written (its D5). It adds to A3 items 3 and 13.
+
+**Found.**
+
+1. **No message says an overlay closed.** `closeOverlay` sends
+   `PaneBlurMsg` to an overlay that had the keyboard, then removes it, and
+   `removeOverlay` "sends no message" (`workspace/overlay.go`). Pushing a
+   modal overlay above another sends the one beneath the same
+   `PaneBlurMsg`, while it stays open, so a modal picker cannot tell
+   closed from covered. A non-modal overlay, as the completion pop-up
+   (A3 item 6) is, is sent nothing either way.
+2. **So a closed picker cannot end its search.** Closed by esc, `Pop` or
+   the program's `Close`, a picker whose provider is still running never
+   cancels the opening's context or stops its providers: the provider's
+   goroutine blocks once its search's channel is full, and stays blocked
+   until the next `Open`, or for good. That breaks item 13 of A3.
+
+**Decided.**
+
+1. **`workspace.OverlayClosedMsg{ID string}`** is sent through the
+   overlay's pane's `Update` whenever the workspace removes an open
+   overlay: by esc's `workspace.overlay.close`, `Pop`, `Close`, or a
+   `Push` that replaces it. It comes after the `PaneBlurMsg` an overlay
+   with the keyboard is sent, and after the overlay is removed, so the
+   pane is no longer in `Overlays()`. A replaced overlay's pane is sent it
+   before the new one's `SizeMsg`. It is an addition to `workspace`, in
+   `v0.13.0` with item 1's.
+2. **The `Picker` ends its search on it:** the opening's context is
+   cancelled, and its providers are stopped.
+3. **Not chosen:** a picker that stops its search whenever it loses the
+   keyboard and starts it again when it has it back. It stops a covered
+   picker's providers, against §4's "when the palette closes", and a
+   non-modal overlay is never told either way.
 
 ## More Information
 

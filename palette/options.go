@@ -2,8 +2,10 @@ package palette
 
 import (
 	"log/slog"
+	"runtime"
 
 	"github.com/maccavelli/go-tui-lib/internal/enum"
+	"github.com/maccavelli/go-tui-lib/workspace"
 )
 
 // Grouping is how results are ordered on screen. Its text form is a
@@ -46,14 +48,16 @@ type optionFunc func(*config)
 func (f optionFunc) apply(c *config) { f(c) }
 
 type config struct {
-	limit    int
-	logger   slog.Handler
-	grouping Grouping
+	limit       int
+	logger      slog.Handler
+	grouping    Grouping
+	goos        string
+	placeholder string
 }
 
 // newConfig is the options applied over the defaults.
 func newConfig(opts []Option) config {
-	c := config{limit: DefaultLimit}
+	c := config{limit: DefaultLimit, goos: runtime.GOOS}
 	for _, o := range opts {
 		if o != nil {
 			o.apply(&c)
@@ -76,3 +80,68 @@ func WithLogger(h slog.Handler) Option { return optionFunc(func(c *config) { c.l
 
 // WithGrouping sets how results are ordered. The default is ByScore.
 func WithGrouping(g Grouping) Option { return optionFunc(func(c *config) { c.grouping = g }) }
+
+// WithGOOS labels key hints for goos instead of runtime.GOOS, as for a
+// client on another system.
+func WithGOOS(goos string) Option { return optionFunc(func(c *config) { c.goos = goos }) }
+
+// WithPlaceholder sets the text the empty input shows. The default is none.
+func WithPlaceholder(s string) Option {
+	return optionFunc(func(c *config) { c.placeholder = s })
+}
+
+// The overlay's defaults.
+const (
+	// DefaultID is the overlay ID a Picker opens under.
+	DefaultID = "palette"
+	// DefaultWidth is the overlay's width, its border included; the
+	// workspace clamps it to itself.
+	DefaultWidth = 80
+	// DefaultHeight is the overlay's height, its border included; the
+	// workspace clamps it to itself.
+	DefaultHeight = 16
+)
+
+// OverlayOption configures one opening of a Picker.
+type OverlayOption interface{ applyOverlay(*overlayConfig) }
+
+// overlayOptionFunc is a function used as an OverlayOption.
+type overlayOptionFunc func(*overlayConfig)
+
+func (f overlayOptionFunc) applyOverlay(c *overlayConfig) { f(c) }
+
+type overlayConfig struct {
+	id            string
+	anchor        workspace.Anchor
+	width, height int
+}
+
+// newOverlayConfig is the options applied over the defaults.
+func newOverlayConfig(opts []OverlayOption) overlayConfig {
+	c := overlayConfig{id: DefaultID, width: DefaultWidth, height: DefaultHeight}
+	for _, o := range opts {
+		if o != nil {
+			o.applyOverlay(&c)
+		}
+	}
+	if c.id == "" {
+		c.id = DefaultID
+	}
+	return c
+}
+
+// WithID opens the picker under overlay ID id. The default is DefaultID.
+func WithID(id string) OverlayOption {
+	return overlayOptionFunc(func(c *overlayConfig) { c.id = id })
+}
+
+// WithAnchor places the overlay. The default is centred.
+func WithAnchor(a workspace.Anchor) OverlayOption {
+	return overlayOptionFunc(func(c *overlayConfig) { c.anchor = a })
+}
+
+// WithSize sets the overlay's size, its border included. The default is
+// DefaultWidth by DefaultHeight.
+func WithSize(width, height int) OverlayOption {
+	return overlayOptionFunc(func(c *overlayConfig) { c.width, c.height = width, height })
+}
