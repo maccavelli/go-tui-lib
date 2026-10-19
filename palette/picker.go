@@ -1,6 +1,7 @@
 package palette
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"strconv"
@@ -131,15 +132,42 @@ type Picker struct {
 	sel, top int  // the selected hit, and the first row drawn
 	height   int  // the content's height, from SizeMsg
 	reason   string
+	stage    *stage // the argument stage, or nil
 }
 
 // NewPicker makes a picker over w. It opens with Open.
 func NewPicker(w *workspace.Workspace, opts ...Option) *Picker {
 	p := &Picker{w: w, e: newEngine(opts...), input: textinput.New(), match: ranges}
 	p.input.SetVirtualCursor(false)
-	p.input.Placeholder = sanitize.Line(p.e.cfg.placeholder)
 	p.input.CharLimit = fuzzy.MaxQuery
+	p.resetInput()
 	return p
+}
+
+// resetInput leaves the argument stage's input for the search's: its
+// placeholder, and nothing masked.
+func (p *Picker) resetInput() {
+	p.stage = nil
+	p.input.Placeholder = sanitize.Line(p.e.cfg.placeholder)
+	p.input.EchoMode = textinput.EchoNormal
+}
+
+// hits is what the rows list: the argument stage's options, or the
+// search's hits.
+func (p *Picker) hits() []Hit {
+	if p.stage != nil {
+		h, _ := p.stageOptions()
+		return h
+	}
+	return p.e.results()
+}
+
+// matcher is the query the drawn rows are matched with.
+func (p *Picker) matcher() *fuzzy.Matcher {
+	if p.stage != nil {
+		return fuzzy.NewMatcher(p.input.Value())
+	}
+	return p.e.matcher()
 }
 
 // ranges is the byte ranges of s that m matches, or none.
@@ -172,6 +200,7 @@ func (p *Picker) Open(opts ...OverlayOption) tea.Cmd {
 		ID: o.id, Pane: p, Anchor: o.anchor, Width: o.width, Height: o.height, Modal: !p.e.cfg.noInput,
 	}))
 	p.id, p.path, p.isOpen, p.closing = o.id, path, true, false
+	p.resetInput()
 	p.input.SetValue("")
 	p.e.begin(wc)
 	return tea.Batch(append(cmds, p.requery())...)
@@ -245,6 +274,7 @@ func (p *Picker) Update(msg tea.Msg) (workspace.Pane, tea.Cmd) {
 		if m.ID == p.id {
 			p.isOpen, p.closing = false, false
 			p.e.end()
+			p.resetInput()
 		}
 	}
 	if !p.live() {
@@ -300,7 +330,7 @@ func (p *Picker) command(id command.ID) tea.Cmd {
 	case cmdAccept:
 		return p.accept(p.sel)
 	case cmdComplete:
-		if hits := p.e.results(); p.sel < len(hits) {
+		if hits := p.hits(); p.sel < len(hits) {
 			return p.setQuery(hits[p.sel].Text)
 		}
 	}
@@ -328,14 +358,24 @@ func (p *Picker) setQuery(s string) tea.Cmd {
 // requery searches for the input's text from the first hit.
 func (p *Picker) requery() tea.Cmd {
 	p.sel, p.top, p.reason = 0, 0, ""
+	if p.stage != nil {
+		return nil // the options are matched as they are drawn
+	}
 	return p.e.query(p.input.Value())
 }
 
-// accept runs hit i, sends SelectedMsg and closes the picker. A disabled
-// hit shows its reason and does not run; a prefix "?" listed fills the
-// input. Until the argument stage, a hit runs with no arguments.
+// accept takes hit i. A disabled hit shows its reason and does not run; a
+// prefix "?" listed fills the input. A hit with parameters the argument
+// stage prompts for starts it; one with a parameter it does not, such as
+// an array or an object, goes to the program with SelectedMsg, and nothing
+// runs (docs/decisions/0008-MADR-command-palette.md A3 item 5, A9). In the
+// argument stage, it takes the parameter's value.
 func (p *Picker) accept(i int) tea.Cmd {
-	hits := p.e.results()
+	if p.stage != nil {
+		p.sel = i
+		return p.stageAccept()
+	}
+	hits := p.hits()
 	if i < 0 || i >= len(hits) {
 		return nil
 	}
@@ -347,15 +387,31 @@ func (p *Picker) accept(i int) tea.Cmd {
 	if p.e.listingPrefixes() {
 		return p.setQuery(h.Text)
 	}
+	params, ok := argsFor(h)
+	switch {
+	case !ok:
+		return p.finish(h, nil, false)
+	case len(params) > 0:
+		return p.beginStage(h, params)
+	}
+	return p.finish(h, nil, true)
+}
+
+// finish ends the picker's work on h: it records h in the recents, runs it
+// with args when run is set, sends SelectedMsg, and closes the picker.
+func (p *Picker) finish(h Hit, args jsontext.Value, run bool) tea.Cmd {
 	p.closing = true
-	var run tea.Cmd
-	if h.Run != nil {
-		run = h.Run(nil)
+	if f := p.e.cfg.recents; f != nil {
+		f.Record(h.ID)
+	}
+	var cmd tea.Cmd
+	if run && h.Run != nil {
+		cmd = h.Run(args)
 	}
 	p.e.end()
 	id := p.id
-	return tea.Batch(run,
-		func() tea.Msg { return SelectedMsg{ID: id, Hit: h} },
+	return tea.Batch(cmd,
+		func() tea.Msg { return SelectedMsg{ID: id, Hit: h, Args: args} },
 		func() tea.Msg { return workspace.Close(id) })
 }
 
@@ -389,7 +445,7 @@ func (p *Picker) listHeight() int { return max(0, p.height-1-p.listTop()) }
 
 // move moves the selection by d hits, within the hits.
 func (p *Picker) move(d int) {
-	n := len(p.e.results())
+	n := len(p.hits())
 	if n == 0 {
 		return
 	}
@@ -400,13 +456,13 @@ func (p *Picker) move(d int) {
 
 // clamp keeps the selection on a hit, and in view, after the hits change.
 func (p *Picker) clamp() {
-	p.sel = min(p.sel, max(0, len(p.e.results())-1))
+	p.sel = min(p.sel, max(0, len(p.hits())-1))
 	p.reveal()
 }
 
 // reveal scrolls so that the selected hit's row is drawn.
 func (p *Picker) reveal() {
-	rs := p.rows(p.e.results())
+	rs := p.rows(p.hits())
 	at := 0
 	for i, r := range rs {
 		if r.hit == p.sel {
@@ -428,7 +484,7 @@ func (p *Picker) reveal() {
 
 // scroll moves the drawn rows by d, and keeps the selection among them.
 func (p *Picker) scroll(d int) {
-	rs := p.rows(p.e.results())
+	rs := p.rows(p.hits())
 	lh := p.listHeight()
 	p.top = min(max(p.top+d, 0), max(0, len(rs)-lh))
 	first, last := -1, -1
@@ -452,7 +508,7 @@ func (p *Picker) click(m tea.Mouse) tea.Cmd {
 	if m.Button != tea.MouseLeft || m.Y < top || m.Y >= top+p.listHeight() {
 		return nil
 	}
-	rs := p.rows(p.e.results())
+	rs := p.rows(p.hits())
 	if r := p.top + m.Y - top; r < len(rs) && rs[r].hit >= 0 {
 		p.sel = rs[r].hit
 		return p.accept(p.sel)
@@ -479,7 +535,7 @@ func (p *Picker) View(width, height int) string {
 	if !p.e.cfg.noInput {
 		lines = append(lines, sanitize.Truncate(p.input.View(), width, m, ""))
 	}
-	hits := p.e.results()
+	hits := p.hits()
 	rs := p.rows(hits)
 	for i := p.top; i < len(rs) && i < p.top+max(0, height-1-p.listTop()); i++ {
 		lines = append(lines, p.drawRow(rs[i], hits, width, t, m))
@@ -537,7 +593,7 @@ func (p *Picker) drawRow(r row, hits []Hit, width int, t theme.Theme, m ansi.Met
 
 	rs := h.Ranges
 	if len(rs) == 0 {
-		rs = p.match(p.e.matcher(), h.Text)
+		rs = p.match(p.matcher(), h.Text)
 	}
 	body, used := p.highlight(h.Text, rs, avail, m, g.Ellipsis, base, mark)
 	line := marker + body
@@ -602,6 +658,14 @@ func (p *Picker) helpLine(hits []Hit, width int, t theme.Theme, m ansi.Method) s
 	g := t.Glyphs
 	var count string
 	switch n := len(hits); {
+	case p.stage != nil:
+		// The argument stage: the parameter, its place, and its
+		// description or why its value was refused.
+		pr := p.stage.param()
+		count = sanitize.Line(pr.Name) + " (" + strconv.Itoa(p.stage.i+1) + " of " + strconv.Itoa(len(p.stage.params)) + ")"
+		help := cmp.Or(p.reason, pr.Description)
+		help = sanitize.Truncate(sanitize.Line(help), max(0, width-m.StringWidth(count)-1), m, g.Ellipsis)
+		return t.Styles.Muted.Render(help + strings.Repeat(" ", max(1, width-m.StringWidth(help)-m.StringWidth(count))) + count)
 	case p.e.running() && n > 0:
 		count = strconv.Itoa(p.sel+1) + " of " + strconv.Itoa(n) + ", searching" + g.Ellipsis
 	case p.e.running():

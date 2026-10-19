@@ -129,6 +129,7 @@ func TestFromRegistryRuns(t *testing.T) {
 		}
 		audit = nil
 		r = run("remove")
+		r.keys(keyEnter) // the argument stage: name is optional, and left empty
 		res = filterMsgs[command.ResultMsg](r.seen)
 		if len(res) != 1 || res[0].Request.Origin != command.OriginPalette || res[0].Err != nil {
 			t.Errorf("the destructive command's results are %+v; want one, from the palette, run", res)

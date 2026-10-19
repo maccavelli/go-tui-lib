@@ -470,8 +470,9 @@ the tests below are amended to match.
   * a `Hidden` parameter is skipped; a `Secret` one is drawn with the
     `Mask` glyph, and its value appears in no golden, log line or
     recents entry;
-  * an `array` or `object` parameter, and a `Params` error, fall through to
-    `SelectedMsg` with no arguments, and nothing runs;
+  * an `array` or `object` parameter~~, and a `Params` error,~~ falls
+    through to `SelectedMsg` with no arguments, and nothing runs
+    *(2026-10-18, D9: a `Params` error cannot reach the picker; MADR A9)*;
   * frecency decays with the half-life under `synctest`'s clock;
     `WithMaxEntries` evicts the lowest; recents boost but do not overturn
     a better grade;
@@ -485,7 +486,9 @@ the tests below are amended to match.
   * `Required` is not enforced;
   * an unknown version is accepted;
   * the 1 MiB limit is removed;
-  * a secret value is drawn unmasked.
+  * a secret value is drawn unmasked;
+  * *(2026-10-18, D9)* an `object` parameter is prompted for instead of
+    falling through.
 
 ### Step 9: documentation, the release and the close-out
 
@@ -1253,5 +1256,119 @@ mutation is killed.
   inside `release-check`.
 * **The macOS host, the Linux host and the identifier scan: not yet
   run,** as at Steps 5 and 6. The step's diff was read for hostnames,
+  account names and real-machine paths, and holds none; that is a
+  reading, not the tool's scan.
+
+### Step 8: arguments and recents
+
+*2026-10-18.* The owner committed Step 7 as `e96122c`, and chose the
+recommended resolution of D9 ("resolution 1, proceed").
+
+#### Deviations
+
+* **D9 (2026-10-18): an error from `Params` cannot reach the picker.** The
+  step tested that "a `Params` error" falls through to `SelectedMsg`, as
+  MADR A3 item 5 says. Step 7 made `FromRegistry` leave such a command
+  out instead, recorded in its execution record but not raised as a
+  departure; and in a scratch clone of `e96122c`, a command whose schema
+  has `"type": 7` fails `Params` and `Register` with the same error, so no
+  registered command, and no hit, can carry one.
+  * **Decision** (the owner): A3 item 5 is corrected by MADR A9; the
+    fall-through keeps the parameters the stage does not prompt for, with
+    its test and the mutation "an `object` parameter is prompted for", and
+    the `Params` error's part of the test line is struck. Both lines are
+    annotated above.
+  * **Files:** none added.
+
+#### What was built
+
+* **`palette/frecency.go`:** `Frecency`, `NewFrecency`, `FrecencyOption`,
+  `WithHalfLife` (default `DefaultHalfLife`, seven days) and
+  `WithMaxEntries` (default `DefaultMaxEntries`, 500); `Record`, `Score`,
+  `WriteTo`, `ReadFrom`; `ErrRecentsVersion`, wrapped with the version as
+  `layout.ErrStateVersion` is; `MaxRecentsBytes` (1 MiB) and `MaxRecentsID`
+  (1024). Each use adds 1, and a score halves each half-life, decayed when
+  read; past the limit the lowest score goes, then the oldest, then the
+  greatest ID. A mutex guards it: the loop records while a provider reads.
+  The format is `{"version":1,"entries":[{"id","score","at"}]}`, by ID,
+  written with `json.Deterministic` and read with `RejectUnknownMembers`;
+  a read also refuses an empty or duplicate ID and a negative or
+  non-finite score, and leaves the scores as they were on any error.
+* **`palette/recents.go`:** `Recents(f, inner)` (D6). A typed query's
+  hits are boosted by `min(4, round(score))`, within their grade, the
+  bound `fuzzy` documents for its own boost. For an empty query it lists
+  inner's hits with a score, the highest first, through inner's
+  `Discover`, or its `Search` with an empty query in the when context its
+  `Open` recorded (MADR A8); it passes on inner's `Open`, `Start`, `Stop`,
+  prefix and debounce.
+* **`palette/args.go`, `palette/picker.go`:** the argument stage. A hit
+  whose parameters, Hidden ones left out, are all a `string`, `integer`,
+  `number` or `boolean`, or have an `Enum`, is prompted for in order; one
+  with any other, such as an `array`, goes to the program with
+  `SelectedMsg` and no arguments, and does not run (A3 item 5, A9).
+  While prompting, the input's placeholder is the parameter's
+  `Placeholder` or name, a `Secret` echoes the `Mask` glyph, an enum or a
+  boolean is chosen from the same fuzzy list, and the help line shows the
+  description, or why a value was refused, and "name (k of n)". An empty
+  value takes `Default`, is refused when `Required`, or is left out; an
+  integer or a number is parsed and held to `Min` and `Max`. The values
+  are one JSON object, encoded with `json.Deterministic`.
+* **`WithRecents(f)`** (D4): the picker records the ID of each hit it
+  runs or hands to the program, never a value.
+* **`docs/glossary.md`:** `Frecency`, `FrecencyOption`, checked first
+  with `tools.verify names`: "2 planned name(s), clean".
+
+#### Tests
+
+`palette/args_test.go`: `TestArgumentStage` (order, Hidden skipped,
+Required, Default, a bad integer and one above `Max` refused on the help
+line, the boolean and the enum from the list, the secret masked, the run
+with `{"count":2,"env":"prod","force":false,"target":"web","token":"s3cret"}`,
+`SelectedMsg` with it, and the recents holding the ID and no value),
+`TestFallThrough` and `TestArgumentGolden` (eight frames,
+`picker-argument-secret`, none holding the secret: ASCII draws `******`,
+UTF-8 the `Mask` glyph). `palette/frecency_test.go`: `TestFrecencyDecay`
+(under `synctest`'s clock), `TestFrecencyEvicts`, `TestFrecencyJSON`,
+`FuzzFrecencyRead` (30 s, 3 832 804 executions, clean), `TestRecentsBoost`,
+`TestRecentsEmpty` (through a `Discoverer` and through `FromRegistry`)
+and `TestPickerRecords`. `TestFromRegistryRuns` presses enter once more
+for the destructive command, whose optional parameter the stage now
+prompts for.
+
+#### Mutations
+
+Through `python3 -m tools.verify mutate`, each on a copy: "mutate: 13
+killed, 0 survived, 0 errors". The plan's five come first. One mutation,
+"a duplicate ID is read", was first written so that it did not compile
+(it left a variable unused), which the tool counts as killed; it was
+rewritten to compile, and is killed by the test.
+
+| Mutation | Killed by |
+| :--- | :--- |
+| the half-life is ignored | `TestFrecencyDecay`: "a half-life later it scores 1; want 0.5" |
+| `Required` is not enforced | `TestArgumentStage`: step 0's help line is "count (2 of 5)", want "target is required" |
+| an unknown version is accepted | `TestFrecencyJSON`: "version 2: <nil>; want ErrRecentsVersion" |
+| the 1 MiB limit is removed | `TestFrecencyJSON`: "over 1 MiB: read with no error" |
+| a secret value is drawn unmasked | `TestArgumentStage`: `the secret is drawn as "> s3cret …"`; `TestArgumentGolden`: "a frame holds the secret" |
+| D4: accept does not record | `TestPickerRecords`: "recorded chosen 0, passed 0, off 0; want 1, 0, 0" |
+| D6: the boost is unbounded | `TestRecentsBoost`: `the order is ["prefix" "near" "clear" …]` |
+| D9: an object parameter is prompted for | `TestFallThrough`: "an array parameter ran [], sent [], left [palette]" |
+| a value outside `Min` and `Max` is taken | `TestArgumentStage`: step 3, want "count must be at most 5" |
+| a hidden parameter is prompted for | `TestArgumentStage`: "target (1 of 6)", want 1 of 5 |
+| a duplicate ID is read | `TestFrecencyJSON`: "duplicate: read with no error" |
+| eviction keeps the lowest | `TestFrecencyEvicts`: "newest 0; want the oldest gone" |
+| `Recents` lists nothing for an empty query | `TestRecentsEmpty`: "through a Discoverer the empty query lists []" |
+
+#### Gates
+
+* **The Windows host,** through `python3 -m tools.verify gates --label
+  p8s8` over the step's files, the default list, on the first run: "gates:
+  19 passed, 0 failed, 0 skipped in 598s"; `release-check` "254 file(s)
+  clean in 1 module(s)" (272s), `race` 91s, `shuffle` 113s, `lc-all-c`
+  52s, `vuln` "No vulnerabilities found". `apicheck` alone: "against
+  v0.12.0, 0 incompatible change(s)". `internal/conformance` passed alone
+  first, and inside `release-check`.
+* **The macOS host, the Linux host and the identifier scan: not yet
+  run,** as at Steps 5 to 7. The step's diff was read for hostnames,
   account names and real-machine paths, and holds none; that is a
   reading, not the tool's scan.

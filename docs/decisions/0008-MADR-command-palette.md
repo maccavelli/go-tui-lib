@@ -760,8 +760,10 @@ owner's, and each item they decide gives the recommendation.
      same fuzzy list. It applies `Required`, `Default`, `Min` and `Max`,
      shows `Description` and `Placeholder`, skips `Hidden`, and masks
      `Secret` with the `Mask` glyph.
-   * Any other parameter, or an error from `Params`, falls through: the
+   * Any other parameter, ~~or an error from `Params`,~~ falls through: the
      `Picker` sends `SelectedMsg` with no arguments, and runs nothing.
+     *Corrected by A9 (2026-10-18): an error from `Params` cannot reach
+     the picker.*
    * The collected values are one JSON object, encoded with
      `encoding/json/v2`. The recents store keeps hit IDs only, so no value
      is ever kept, secret or not.
@@ -1131,6 +1133,41 @@ D7). It adds a capability to §4, for §5's `Panes(w)`.
 3. **Not chosen:** a `Panes` that takes a function the program calls to
    describe its panes. Every program writes it, and it still runs off the
    loop.
+
+### A9 (2026-10-18): an error from `Params` cannot reach the picker
+
+*Status: accepted (2026-10-18),* the owner's choice ("resolution 1").
+Found before [0008-PLAN-command-palette.md](0008-PLAN-command-palette.md)
+Step 8 (its D9). It corrects A3 item 5.
+
+**Found.**
+
+1. **`Register` refuses what `Params` would fail on.** Both compile the
+   arguments schema with the same compiler (`command/registry.go:207-232`,
+   `compile`). Measured in a scratch clone of `e96122c`: a command whose
+   schema has `"type": 7` gives, from `Params` and from `Register` alike,
+   "command: x.y: args schema: properties.n: type: json: cannot unmarshal
+   JSON number into Go []string".
+2. **So no hit carries one.** `FromRegistry` lists registered commands
+   only, and any other provider sets `Hit.Params` itself, with no error to
+   carry. A `Hit` has nothing that could say "the parameters could not be
+   read".
+3. **Step 7 already leaves such a command out.**
+   [0008-PLAN-command-palette.md](0008-PLAN-command-palette.md) Step 7
+   made `FromRegistry` skip a command whose `Params` errs, where A3 item 5
+   says it falls through; that departure was recorded there but not raised
+   as one at the time. This amendment raises it.
+
+**Decided.**
+
+1. **An error from `Params` is the provider's to handle:** `FromRegistry`
+   leaves such a command out, a case `Register` makes unreachable. A3 item
+   5's fall-through covers the parameters the argument stage does not
+   prompt for, such as an `array` or an `object`: the `Picker` sends
+   `SelectedMsg` with no arguments, and runs nothing.
+2. **Not chosen:** a `FromRegistry` that offers such a command marked to
+   fall through. It needs a `Hit` field, or a stand-in `object` parameter,
+   for a case that cannot happen.
 
 ## More Information
 

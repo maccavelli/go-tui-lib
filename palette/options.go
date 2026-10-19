@@ -54,6 +54,7 @@ type config struct {
 	goos        string
 	placeholder string
 	noInput     bool
+	recents     *Frecency
 }
 
 // newConfig is the options applied over the defaults.
@@ -90,6 +91,11 @@ func WithGOOS(goos string) Option { return optionFunc(func(c *config) { c.goos =
 func WithPlaceholder(s string) Option {
 	return optionFunc(func(c *config) { c.placeholder = s })
 }
+
+// WithRecents records the ID of each hit the picker runs, or hands to the
+// program, in f, which a Recents provider over the same f reads. Only IDs
+// are kept: never the arguments a hit ran with.
+func WithRecents(f *Frecency) Option { return optionFunc(func(c *config) { c.recents = f }) }
 
 // WithoutInput makes a completion pop-up: a picker with no input row of its
 // own, which opens non-modal, below the focused pane's cursor, under the
