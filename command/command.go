@@ -232,6 +232,7 @@ type Scope string
 // Global is the scope of a command that applies everywhere.
 const Global Scope = ""
 
+// String is the scope's name, or "global" for Global.
 func (s Scope) String() string {
 	if s == Global {
 		return "global"

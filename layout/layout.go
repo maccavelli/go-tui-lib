@@ -101,7 +101,7 @@ type Leaver interface {
 // Pane is a leaf: one pane, placed in the whole area it is given.
 type Pane struct{ ID PaneID }
 
-// Arrange places the pane.
+// Arrange places the pane, and returns Context.Place's error.
 func (p Pane) Arrange(area Rect, ctx *Context) error { return ctx.Place(p.ID, area) }
 
 // Leaves returns the pane's ID.
@@ -184,7 +184,7 @@ type Responsive struct {
 	Else  Node
 }
 
-// Arrange arranges the chosen node.
+// Arrange arranges the chosen node, and returns its error.
 func (r Responsive) Arrange(area Rect, ctx *Context) error {
 	if n := r.choose(area); n != nil {
 		return ctx.Arrange(n, area)
@@ -288,7 +288,9 @@ type Context struct {
 	splits map[string]bool // split names claimed in this solve
 }
 
-// Errors returned by Solve.
+// Errors returned by Solve, and by the Arrange methods of this package's
+// nodes. Solve also returns ErrStateVersion, wrapped, for a State of
+// another version.
 var (
 	ErrDuplicatePane = errors.New("layout: a pane is placed twice")
 	ErrBadArea       = errors.New("layout: the area has a negative size")
@@ -316,7 +318,7 @@ func (c *Context) claimSplit(name string) error {
 }
 
 // Place records pane id at r. A pane hidden by State, or given no cells, is
-// not placed.
+// not placed. A pane placed twice is an error wrapping ErrDuplicatePane.
 func (c *Context) Place(id PaneID, r Rect) error {
 	if _, dup := c.plan.Panes[id]; dup {
 		return fmt.Errorf("%w: %q", ErrDuplicatePane, id)
@@ -329,7 +331,8 @@ func (c *Context) Place(id PaneID, r Rect) error {
 	return nil
 }
 
-// Arrange arranges child n in area, as the i-th child of the current node.
+// Arrange arranges child n in area, as the i-th child of the current node,
+// and returns n's error. A nil n arranges nothing.
 func (c *Context) Arrange(n Node, area Rect) error {
 	if n == nil {
 		return nil
@@ -340,7 +343,11 @@ func (c *Context) Arrange(n Node, area Rect) error {
 // State returns the state Solve was given.
 func (c *Context) State() State { return c.state }
 
-// Solve arranges root in area, applying st.
+// Solve arranges root in area, applying st. It returns ErrBadArea for an
+// area of negative size, an error wrapping ErrStateVersion for a State of
+// another version, ErrDuplicatePane for a pane in the tree twice, and the
+// first error an Arrange returns: from this package's nodes, an error
+// wrapping ErrDuplicatePane, ErrBadSize or ErrBadSplitName.
 func Solve(root Node, area Rect, st State) (Plan, error) {
 	if area.W < 0 || area.H < 0 {
 		return Plan{}, ErrBadArea

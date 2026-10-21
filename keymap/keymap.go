@@ -245,7 +245,7 @@ func cloneBinding(b Binding) Binding {
 
 // Rebuild is the keymap built again from the same defaults and layers with
 // new features and facts, as when a tea.KeyboardEnhancementsMsg or a late
-// probe reply arrives.
+// probe reply arrives. Its keymap and its error are New's.
 func (k *Keymap) Rebuild(f Features, facts KeyFacts) (*Keymap, error) {
 	s := k.settings
 	s.Features, s.Facts = f, facts

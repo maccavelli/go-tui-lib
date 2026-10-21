@@ -112,7 +112,10 @@ func (s Size) weight() int {
 }
 
 // Arrange divides area among the children that have a visible pane. It
-// first claims the split's name for this solve (see Split).
+// first claims the split's name for this solve (see Split). A name already
+// claimed, or one starting with "/", is an error wrapping ErrBadSplitName;
+// a child's invalid Size, or a negative Gap, one wrapping ErrBadSize; and a
+// child's error is returned as it is.
 func (s Split) Arrange(area Rect, ctx *Context) error {
 	if err := ctx.claimSplit(s.Name); err != nil {
 		return err

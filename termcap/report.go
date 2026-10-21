@@ -59,7 +59,8 @@ var notQueried = map[string]string{
 // its reason token, or the reason a fact was not queried. The findings
 // follow, one per token. The text is ASCII, with no colour, so it can be
 // pasted into an issue. Lines longer than the width wrap under the value
-// column. WithReportJSON writes the same as JSON.
+// column. WithReportJSON writes the same as JSON. Its error is w's, or,
+// with WithReportJSON, the JSON encoder's.
 func Report(w io.Writer, c Caps, o ...ReportOption) error {
 	cfg := reportConfig{width: DefaultReportWidth}
 	for _, f := range o {

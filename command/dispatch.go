@@ -48,6 +48,14 @@ func (r *Registry) Dispatch(ctx context.Context, req Request) tea.Cmd {
 // sends a LoopMsg and waits until the loop has run it or ctx ends. Its
 // Result.Cmd goes to the program, and the Result Run returns has none.
 // Without WithLoop, a Loop command runs on Run's caller.
+//
+// A request that does not run gives an error wrapping ErrUnknown,
+// ErrUnavailable or ErrRefused, or an *ArgError for arguments that do not
+// fit or are over the limit. A refusal also wraps the gate's own error,
+// which is a *PanicError when the gate panicked. A request that runs gives
+// its handler's error; a *PanicError, wrapping ErrPanicked, when the
+// handler panicked; or ctx's error when ctx ends before the loop takes a
+// Loop command.
 func (r *Registry) Run(ctx context.Context, req Request) (Result, error) {
 	e, inv, d, err := r.admit(ctx, req)
 	if err != nil {

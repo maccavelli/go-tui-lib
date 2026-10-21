@@ -20,6 +20,8 @@ type ArgError struct {
 	Reason string
 }
 
+// Error is "command: argument <path>: <reason>", or "command: arguments:
+// <reason>" when Path is empty.
 func (e *ArgError) Error() string {
 	if e.Path == "" {
 		return "command: arguments: " + e.Reason
@@ -97,6 +99,7 @@ func MustNew[A any](id ID, title string, run func(ctx context.Context, inv *Invo
 // ArgsOf encodes a as a request's arguments: deterministic JSON, with a
 // time.Duration in the string form New's schema accepts ("1m30s"). It is
 // how a program's own command line builds Request.Args from its flags.
+// Its error wraps the JSON encoder's, for a value it cannot encode.
 func ArgsOf[A any](a A) (jsontext.Value, error) {
 	b, err := jsonv2.Marshal(a, jsonv2.Deterministic(true), jsonv2.WithMarshalers(durationMarshalers))
 	if err != nil {

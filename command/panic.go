@@ -17,6 +17,8 @@ type PanicError struct {
 	gate bool // the gate panicked, not the handler
 }
 
+// Error names the command, and whether its gate or its handler panicked.
+// It leaves out Value, which may hold a secret.
 func (e *PanicError) Error() string {
 	if e.gate {
 		return "command: " + string(e.ID) + ": gate panicked"

@@ -2994,3 +2994,59 @@ returns the place alone.
 * **The macOS host, the Linux host and the identifier scan: not yet run**
   (V6). The diff was searched for the local account name, real-machine
   paths and the mail domains: none.
+
+### Step 4: every function names its errors, and every method has a comment
+
+*2026-10-19.* The owner committed Step 3 as `5605b98` ("committed,
+proceed"). No deviation.
+
+#### What was built
+
+The step's patch, from this PLAN, applied to `5605b98` with
+`git apply --check` and `git apply`, both exit 0; `gofmt -l` over the five
+packages printed nothing. It changes comments only, in the step's 11
+files. Each new sentence was read against the code it describes:
+
+| Comment | The code |
+| :--- | :--- |
+| `ArgError.Error`: "command: argument <path>: <reason>", or "command: arguments: <reason>" | `command/args.go:27`, `:29` |
+| `ArgsOf`: wraps the JSON encoder's | `command/args.go:106` `fmt.Errorf("command: arguments: %w", err)` |
+| `Scope.String`: the name, or "global" for Global | `command/command.go:237`–`240` |
+| `Run`: `ErrUnknown`, `ErrUnavailable`, `ErrRefused`, or an `*ArgError` | `command/dispatch.go:163`, `:179`, `:182`, `:185`; `command/registry.go:90`; `command/decode.go:219`, `:230`, and every `check` return |
+| `Run`: a refusal wraps the gate's error, a `*PanicError` when it panicked | `command/gate.go:140`; `command/panic.go:49` |
+| `Run`: the handler's error, or a `*PanicError` wrapping `ErrPanicked` | `command/panic.go:39`, `:42`, `:30` |
+| `Run`: ctx's error before the loop takes a Loop command | `command/dispatch.go:123`, `:143` |
+| `PanicError.Error`: names the command, gate or handler, leaves out Value | `command/panic.go:23`–`26` |
+| `WriteResult`: wraps the encoder's or w's; an unknown Format | `command/result.go:64`, `:73`, `:80`; `:77` |
+| `Rebuild`: New's keymap and error | `keymap/keymap.go:252` |
+| `ExportVSCode`: wraps the encoder's or w's | `keymap/vscode.go:354`, `:357` |
+| `Pane.Arrange`: Place's error | `layout/layout.go:105` |
+| `Responsive.Arrange`: the chosen node's error | `layout/layout.go:190` |
+| `Context.Place`: wraps `ErrDuplicatePane` | `layout/layout.go:324` |
+| `Context.Arrange`: n's error; nil arranges nothing | `layout/layout.go:337`–`340` |
+| `Solve`: `ErrBadArea`, `ErrStateVersion` wrapped, `ErrDuplicatePane`, the first Arrange error | `layout/layout.go:353`, `:356` (`layout/state.go:38`), `:362`, `:368` |
+| `Split.Arrange`: `ErrBadSplitName`; `ErrBadSize` for a Size or a Gap; a child's as it is | `layout/layout.go:309`, `:311`; `layout/size.go:86`–`94`, `:133`, `:156` |
+| `Report`: w's, or with `WithReportJSON` the encoder's | `termcap/report.go:76`, `:79`, `:95` |
+| `Link`: `ErrScheme`; `url.Parse`'s error | `termsvc/termsvc.go:66`; `:63` |
+
+#### Tests
+
+* `go vet ./command/ ./keymap/ ./layout/ ./termcap/ ./termsvc/`: clean.
+* `go test` over the same five packages, `-count=1`: ok, each.
+
+#### Mutations
+
+None, as planned: the step changes comments only. D6's three comments are
+checked by Step 7's `TestEveryExportedNameIsDocumented` and its mutation
+S7-4.
+
+#### Gates
+
+* **The Windows host,** `--label 19s4` over the step's 11 Go files: "gates:
+  19 passed, 0 failed, 0 skipped in 714s"; `release-check` "263 file(s)
+  clean in 1 module(s)" (334s), `race` 104s, `shuffle` 134s, `lc-all-c`
+  64s, `vuln` "No vulnerabilities found". apicheck alone: "against
+  v0.12.0, 0 incompatible change(s)".
+* **The macOS host, the Linux host and the identifier scan: not yet run**
+  (V6). The diff was searched for the local account name, real-machine
+  paths and the mail domains: none.

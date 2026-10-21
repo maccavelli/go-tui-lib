@@ -52,6 +52,9 @@ func (f *Format) UnmarshalText(b []byte) error {
 // A time.Duration in Result.Value is written in its string form
 // ("1m30s"). Result.Cmd is not run: it is an effect for a Bubble Tea
 // program, and a command line has none to run it.
+//
+// Its error wraps the JSON encoder's, or w's; a Format it does not know
+// is an error too.
 func WriteResult(w io.Writer, res Result, f Format) error {
 	var out string
 	switch f {

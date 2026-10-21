@@ -336,7 +336,8 @@ type vscodeBinding struct {
 // VS Code's spelling and indented with tabs, as VS Code writes the file.
 // LoadVSCode reads back the same bindings, but for their Location and the
 // space in their Args, and a scope named "global", which reads back as
-// command.Global. A <leader> placeholder is written as "<leader>".
+// command.Global. A <leader> placeholder is written as "<leader>". Its
+// error wraps the JSON encoder's, or w's.
 func ExportVSCode(w io.Writer, bindings iter.Seq[Binding]) error {
 	rows := []vscodeBinding{}
 	for b := range bindings {

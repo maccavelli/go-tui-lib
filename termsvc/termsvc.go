@@ -52,8 +52,9 @@ var linkSchemes = []string{"http", "https", "file", "mailto"}
 
 // Link returns text as an OSC 8 hyperlink to rawURL, with params (such as
 // "id=x") on the opening sequence. It refuses any scheme but http, https,
-// file and mailto, and strips control bytes from the URL, the text and the
-// params. Lip Gloss's Style.Hyperlink is the styling path; Link is the
+// file and mailto with ErrScheme, and a URL that does not parse with
+// url.Parse's error, and strips control bytes from the URL, the text and
+// the params. Lip Gloss's Style.Hyperlink is the styling path; Link is the
 // validating one.
 func Link(rawURL, text string, params ...string) (string, error) {
 	rawURL = strip(rawURL)
