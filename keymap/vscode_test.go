@@ -11,8 +11,8 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"github.com/maccavelli/go-tui-lib/command"
-	"github.com/maccavelli/go-tui-lib/when"
+	"github.com/maccavelli/go-tui-lib/v2/command"
+	"github.com/maccavelli/go-tui-lib/v2/when"
 )
 
 // marker marks, in a test's file, the byte an error must point at.
@@ -242,7 +242,7 @@ func TestLoadShapes(t *testing.T) {
 }
 
 // TestLoadErrorWithoutErr: a LoadError with no Err says where, and does
-// not panic (docs/decisions/0019-MADR-go-library-api-practices.md D3).
+// not panic (docs/decisions/0030-MADR-go-library-api-practices.md D3).
 func TestLoadErrorWithoutErr(t *testing.T) {
 	for _, c := range []struct {
 		e    LoadError

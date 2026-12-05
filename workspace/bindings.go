@@ -8,9 +8,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/maccavelli/go-tui-lib/command"
-	"github.com/maccavelli/go-tui-lib/keymap"
-	"github.com/maccavelli/go-tui-lib/when"
+	"github.com/maccavelli/go-tui-lib/v2/command"
+	"github.com/maccavelli/go-tui-lib/v2/command/commandtea"
+	"github.com/maccavelli/go-tui-lib/v2/keymap"
+	"github.com/maccavelli/go-tui-lib/v2/keymap/keymaptea"
+	"github.com/maccavelli/go-tui-lib/v2/when"
 )
 
 // The scopes the workspace's bindings and KeyPath name
@@ -38,8 +40,9 @@ type KeyContexter interface {
 	KeyContexts() []command.Scope
 }
 
-// RequestMsg is a matched key's command that is not the workspace's own:
-// the program passes Request to its registry's Dispatch. Request has
+// RequestMsg is a matched key's command that is not the workspace's own,
+// or any under WithoutOwnCommands: the program passes Request to its
+// registry's Dispatch. Request has
 // Origin command.OriginKey and the workspace's WhenContext
 // (docs/decisions/0007-MADR-keymap-engine.md A11).
 type RequestMsg struct {
@@ -218,10 +221,10 @@ func (w *Workspace) own() map[command.ID]command.Command {
 func (w *Workspace) key(msg tea.Msg) (cmd tea.Cmd, ok bool) {
 	_, release := msg.(tea.KeyReleaseMsg)
 	ctx := w.WhenContext()
-	o, tick := w.disp.Update(msg, w.KeyPath(), ctx)
+	o, tick := keymaptea.Update(w.disp, msg, w.KeyPath(), ctx)
 	cmds := []tea.Cmd{tick}
 	for _, r := range o.Replay {
-		cmds = append(cmds, w.deliver(r))
+		cmds = append(cmds, w.deliver(tea.KeyPressMsg(keymaptea.ToTea(r))))
 	}
 	switch {
 	case o.Command != "":
@@ -245,7 +248,8 @@ func (w *Workspace) deliver(msg tea.Msg) tea.Cmd {
 
 // run runs a matched command: the workspace's own through its handler,
 // with an error as a command.ResultMsg; any other through the
-// CommandConsumer that takes it, or else as a RequestMsg for the program.
+// CommandConsumer that takes it, or else as a RequestMsg for the program;
+// under WithoutOwnCommands, the workspace's own as any other.
 // workspace.overlay.close's key goes to a top overlay that is an
 // EscConsumer consuming esc, instead.
 func (w *Workspace) run(o keymap.Outcome, msg tea.Msg, ctx when.Context) tea.Cmd {
@@ -256,7 +260,7 @@ func (w *Workspace) run(o keymap.Outcome, msg tea.Msg, ctx when.Context) tea.Cmd
 	}
 	req := command.Request{ID: o.Command, Args: o.Args, Origin: command.OriginKey, WhenContext: ctx}
 	c, ok := w.own()[o.Command]
-	if !ok {
+	if !ok || w.noOwn {
 		if cmd, taken := w.offer(req); taken {
 			return cmd
 		}
@@ -268,7 +272,7 @@ func (w *Workspace) run(o keymap.Outcome, msg tea.Msg, ctx when.Context) tea.Cmd
 	if err != nil {
 		return func() tea.Msg { return command.ResultMsg{Request: req, Err: err} }
 	}
-	return res.Cmd
+	return commandtea.Cmd(res.Cmd)
 }
 
 // offer sends req as a CommandMsg to the first CommandConsumer that takes

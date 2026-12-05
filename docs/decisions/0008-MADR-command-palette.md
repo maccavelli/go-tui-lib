@@ -920,7 +920,116 @@ Found in Step 3 (its D1). The Context's "`Method` has `StringWidth` and
    gives the workspace. `fuzzy` itself uses none of them: `Cells` measures
    with `Method.StringWidth`.
 2. **Where the palette cuts a highlighted row:** open. Step 6 does not
-   start until it is decided, by an amendment of this item.
+   start until it is decided, by an amendment of this item. *A5.3,
+   2026-10-25, accepted: the palette cuts it with the repository's
+   cutter.*
+
+### A5 (2026-10-25): the palette under `v2`, its query type's name, and where highlights are cut
+
+*Status: accepted, 2026-10-25, by the owner ("committed, proceed with rcommendations"), with A5.2's `Search`
+and A5.3's cut by the repository's cutter. It decides A4 item 2, renames
+A2's `Input`, and adopts `v2.0.0`'s facts; nothing else in §1 to §8 or A1
+to A4 changes.*
+
+**Found,** at `d5509df`, before
+[0008-PLAN-command-palette.md](0008-PLAN-command-palette.md) Step 5:
+
+1. **`v2.0.0` moved what the palette calls.**
+   [0020-MADR-charm-free-cores-glyphs-and-safetext.md](0020-MADR-charm-free-cores-glyphs-and-safetext.md)
+   shipped as `v2.0.0`, at the module path
+   `github.com/maccavelli/go-tui-lib/v2` (its A4.1). `Registry.Dispatch`
+   returns a `command.Effect`, and `commandtea.Dispatch(ctx, r, req)` is
+   its `tea.Cmd` (D6, A1.2). The keymap takes `termkey` keys, and its
+   Bubble Tea forms are `keymaptea`'s (D7). The next release of this
+   PLAN's additions is the next minor version, `v2.1.0`, against which
+   `make apicheck` compares with `v2.0.0` and an empty allow list (A4.2).
+   0020-MADR Q7 put the palette after it "so it is written once, against
+   `commandtea` and `keymaptea`".
+2. **`palette.Input` clashes.** A2 named the query a provider is given
+   `Input`; `termkey.Input`, a decoded input, is exported since `v2.0.0`.
+   `python3 -m tools.verify names` over the palette's 22 planned type
+   names: "names: palette.Input: also in termkey", the one clash;
+   `internal/conformance` would refuse it.
+3. **A4 item 2 is still open:** `lipgloss.StyleRanges` cuts in grapheme
+   width, while the workspace measures with `WcWidth` until the terminal
+   reports mode 2027, so a highlight after a cluster whose widths differ
+   lands in the wrong cells.
+
+**What changes.**
+
+* **A5.1, the facts adopted.** `FromRegistry`'s hits run through
+  `commandtea.Dispatch(ctx, reg, req)`, with `Origin:
+  command.OriginPalette` (§5, A3 item 6). `Hit.Run` stays
+  `func(jsontext.Value) tea.Cmd`: the palette is a Bubble Tea package, as
+  §1 and 0020-MADR Q7 have it. The release is `v2.1.0`, additions only;
+  the smoke test fetches `github.com/maccavelli/go-tui-lib/v2@v2.1.0`.
+* **A5.2, the name.** A2's `Input`, the query (`Text`, `Matcher`,
+  `WhenContext`), is `Search`. The options, recommended first:
+  * **`Search`:** what a provider is asked to do, and clean against the
+    tree and the glossary;
+  * **`Typed`:** what the user typed; clean too, but it names the text
+    alone, where the type carries the matcher and the when values as well.
+* **A5.3, A4 item 2: the palette cuts a highlighted row itself.** It
+  turns `fuzzy.Cells`' ranges into pieces of the row's text with the
+  repository's cutter, as Step 3's oracle does: the text of cells `[a, b)`
+  is `sanitize.Truncate(s, b, m, "")` less its prefix
+  `sanitize.Truncate(s, a, m, "")`, with `m` the workspace's
+  `WidthMethod()`; it renders each piece with its `lipgloss.Style`, the
+  highlight's or the row's, and joins them. `lipgloss.StyleRanges` is not
+  used. The options, recommended first:
+  * **the repository's cutter, piece by piece:** the cells a highlight
+    covers are the cells the workspace measures, under either method, by
+    the one cutter AGENTS.md's width rule names; its cost is a small
+    function of the palette's own, tested against the oracle Step 3
+    already has;
+  * **`lipgloss.StyleRanges` with the palette measuring in
+    `GraphemeWidth`:** no code of ours, but the palette's rows would be
+    measured otherwise than the workspace's, so a row could overflow its
+    box under `WcWidth`;
+  * **wait for upstream:** x/ansi's `WcWidth.Cut` and lipgloss's ranges
+    both cut otherwise today (A4), and no fix is released; Step 6 would
+    wait for one.
+
+**Unchanged:** the palette stays a Bubble Tea package; a line-mode picker,
+issue #8, is its own record, which may build on `fuzzy`.
+
+### A6 (2026-10-25): an overlay is told when it closes
+
+*Status: accepted, 2026-10-25, the owner's choice ("Workspace tells it
+(Recommended)"), found before
+[0008-PLAN-command-palette.md](0008-PLAN-command-palette.md) Step 6 wrote
+any code. It adds to A3 items 3 and 13; nothing else changes.*
+
+**Found,** at `916cd07`:
+
+1. **The workspace closes an overlay without telling it.** `Pop`,
+   `Close(id)`, the `esc` binding (`workspace.overlay.close`) and a `Push`
+   that replaces an open ID each remove the overlay through
+   `removeOverlay`, which "sends no message"
+   (`workspace/overlay.go:126-134`).
+2. **`PaneBlurMsg` cannot stand in for it.** A modal overlay is sent
+   `PaneBlurMsg` when it closes and when another overlay covers it
+   (`workspace/focus.go:74-83`, `overlay.go:73-91`), and nothing when it
+   is closed while covered. A non-modal overlay, Step 7's completion
+   pop-up, is sent no focus message at all.
+3. **A closed overlay hears nothing more:** `Broadcast` reaches the open
+   overlays only (`workspace/workspace.go:620-629`). A picker closed
+   mid-search would leave its searches blocked on their channel, their
+   context never cancelled, against §4's "`Stopper` … when the palette
+   closes" and A3 item 13's "a closed picker leaves no goroutine".
+
+**Decided.** `workspace.OverlayClosedMsg struct{}` is delivered through
+an overlay's `Update` whenever the workspace removes it, by any of the
+four ways above, after its `PaneBlurMsg` if it had the keyboard; its
+command is batched with the closing's. The `Picker` ends its session on
+it: its searches are cancelled, and its providers stopped. A session runs
+from `Open` to that message, so `Starter` and `Stopper` keep "once per
+opening".
+
+**Not chosen:** the picker's session following the keyboard, ended on
+`PaneBlurMsg` and begun again on `PaneFocusMsg`. It needs no workspace
+change, but it runs `Start` and `Stop` each time another overlay covers
+the picker, and it does nothing for a non-modal pop-up.
 
    *Proposed 2026-10-18, for the owner's choice; Step 6 waits on it.*
    **Decided (the owner, 2026-10-18): option (a).** The palette styles
@@ -1174,13 +1283,13 @@ Step 8 (its D9). It corrects A3 item 5.
 ### A10 (2026-10-19): one logger shape, and the library practices in `palette` and `fuzzy`
 
 *Status: accepted (2026-10-19),* from
-[0019-MADR-go-library-api-practices.md](0019-MADR-go-library-api-practices.md),
+[0030-MADR-go-library-api-practices.md](0030-MADR-go-library-api-practices.md),
 accepted by the owner, whose D1.1 puts its `palette` and `fuzzy` items in
 this record's PLAN before Step 9 (the owner's option A: "option a,
 proceed, bring all into scope to be addressed now"). It amends §4's
 failure bullet and A3 items 7 and 9.
 
-**Found** (0019-MADR F12)**.**
+**Found** (0030-MADR F12)**.**
 
 1. **Two logger shapes.** `command.SlogAuditor` takes a `*slog.Logger`,
    released in `v0.12.0` (`command/audit.go:37-41`); `palette.WithLogger`
@@ -1197,7 +1306,7 @@ failure bullet and A3 items 7 and 9.
 1. **`WithLogger(l *slog.Logger)`.** A nil `l`, and no `WithLogger`, log
    nothing, as now. The engine keeps the logger it is given. §4's failure
    bullet and A3 items 7 and 9 are annotated above.
-2. **The rest of 0019-MADR D1.1 is built here, and decides nothing this
+2. **The rest of 0030-MADR D1.1 is built here, and decides nothing this
    record decided:** `ExamplePicker` and `ExampleMatcher_Rank`, moved from
    [0008-PLAN-command-palette.md](0008-PLAN-command-palette.md) Step 9; a
    zero `Frecency` ready to use; `Frecency` and `Picker` stating their zero
@@ -1207,10 +1316,15 @@ failure bullet and A3 items 7 and 9.
    deviation.
 3. **Not chosen:** keeping `slog.Handler` and adding a `Handler` form to
    `command`, which gives `command` two forms for one idea, against slog's
-   guidance (0019-MADR, "Alternatives inside A").
+   guidance (0030-MADR, "Alternatives inside A").
 
 ## More Information
 
+* Built by [0008-PLAN-command-palette.md](0008-PLAN-command-palette.md),
+  `complete` on 2026-10-25: `fuzzy` and the `workspace` and `glyph`
+  additions released in `v1.13.0`, and `palette` with
+  `workspace.OverlayClosedMsg` in `v2.1.0`. The guide is
+  [docs/guides/command-palette.md](../guides/command-palette.md).
 * [0003-REPORT-agent-tui-ecosystem-research.md](../reports/0003-REPORT-agent-tui-ecosystem-research.md):
   §3 (crush, codex, toad), §4 (Textual, Posting, k9s), §7 (item 3).
 * [0002-MADR-multi-pane-workspace-layouts.md](0002-MADR-multi-pane-workspace-layouts.md)

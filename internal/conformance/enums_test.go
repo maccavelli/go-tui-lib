@@ -5,23 +5,32 @@ import (
 	"fmt"
 	"go/constant"
 	"go/types"
+	"math/bits"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/maccavelli/go-tui-lib/command"
-	"github.com/maccavelli/go-tui-lib/fuzzy"
-	"github.com/maccavelli/go-tui-lib/glyph"
-	"github.com/maccavelli/go-tui-lib/keymap"
-	"github.com/maccavelli/go-tui-lib/launch"
-	"github.com/maccavelli/go-tui-lib/layout"
-	"github.com/maccavelli/go-tui-lib/palette"
-	"github.com/maccavelli/go-tui-lib/termcap"
-	"github.com/maccavelli/go-tui-lib/termsvc"
-	"github.com/maccavelli/go-tui-lib/theme"
-	"github.com/maccavelli/go-tui-lib/when"
-	"github.com/maccavelli/go-tui-lib/workspace"
+	"github.com/maccavelli/go-tui-lib/v2/ask"
+	"github.com/maccavelli/go-tui-lib/v2/command"
+	"github.com/maccavelli/go-tui-lib/v2/frame"
+	"github.com/maccavelli/go-tui-lib/v2/fuzzy"
+	"github.com/maccavelli/go-tui-lib/v2/glyph"
+	"github.com/maccavelli/go-tui-lib/v2/inline"
+	"github.com/maccavelli/go-tui-lib/v2/inputfilter"
+	"github.com/maccavelli/go-tui-lib/v2/keymap"
+	"github.com/maccavelli/go-tui-lib/v2/launch"
+	"github.com/maccavelli/go-tui-lib/v2/layout"
+	"github.com/maccavelli/go-tui-lib/v2/lineedit"
+	"github.com/maccavelli/go-tui-lib/v2/palette"
+	"github.com/maccavelli/go-tui-lib/v2/pick"
+	"github.com/maccavelli/go-tui-lib/v2/stream"
+	"github.com/maccavelli/go-tui-lib/v2/termcap"
+	"github.com/maccavelli/go-tui-lib/v2/termkey"
+	"github.com/maccavelli/go-tui-lib/v2/termsvc"
+	"github.com/maccavelli/go-tui-lib/v2/theme"
+	"github.com/maccavelli/go-tui-lib/v2/when"
+	"github.com/maccavelli/go-tui-lib/v2/workspace"
 )
 
 // as is n as the enum T.
@@ -33,53 +42,73 @@ func as[T ~uint8 | ~uint16 | ~int](n int64) any { return T(n) }
 // the test build values, so an enum the scan finds and the table lacks
 // fails, and so does an entry the scan does not find.
 var enums = map[string]func(int64) any{
-	"command.Danger":        as[command.Danger],
-	"command.Format":        as[command.Format],
-	"command.Kind":          as[command.Kind],
-	"command.Mode":          as[command.Mode],
-	"command.Origin":        as[command.Origin],
-	"command.SourceKind":    as[command.SourceKind],
-	"command.Surface":       as[command.Surface],
-	"command.Verdict":       as[command.Verdict],
-	"fuzzy.CaseMode":        as[fuzzy.CaseMode],
-	"fuzzy.Grade":           as[fuzzy.Grade],
-	"glyph.Tier":            as[glyph.Tier],
-	"keymap.ConflictKind":   as[keymap.ConflictKind],
-	"keymap.Event":          as[keymap.Event],
-	"keymap.Features":       as[keymap.Features],
-	"keymap.KeyFacts":       as[keymap.KeyFacts],
-	"keymap.Layer":          as[keymap.Layer],
-	"launch.Choice":         as[launch.Choice],
-	"launch.Target":         as[launch.Target],
-	"layout.Axis":           as[layout.Axis],
-	"layout.SizeKind":       as[layout.SizeKind],
-	"layout.Span":           as[layout.Span],
-	"palette.Grouping":      as[palette.Grouping],
-	"termcap.Brand":         as[termcap.Brand],
-	"termcap.Disposition":   as[termcap.Disposition],
-	"termcap.Editor":        as[termcap.Editor],
-	"termcap.Mux":           as[termcap.Mux],
-	"termcap.Origin":        as[termcap.Origin],
-	"termcap.Platform":      as[termcap.Platform],
-	"termcap.Support":       as[termcap.Support],
-	"termsvc.ActivityState": as[termsvc.ActivityState],
-	"termsvc.Display":       as[termsvc.Display],
-	"termsvc.Policy":        as[termsvc.Policy],
-	"termsvc.Protocol":      as[termsvc.Protocol],
-	"termsvc.Route":         as[termsvc.Route],
-	"termsvc.SkipReason":    as[termsvc.SkipReason],
-	"termsvc.Status":        as[termsvc.Status],
-	"termsvc.Urgency":       as[termsvc.Urgency],
-	"theme.Background":      as[theme.Background],
-	"theme.BorderStyle":     as[theme.BorderStyle],
-	"when.Kind":             as[when.Kind],
-	"workspace.AnchorKind":  as[workspace.AnchorKind],
-	"workspace.Chrome":      as[workspace.Chrome],
+	"ask.AskerEventKind":         as[ask.AskerEventKind],
+	"command.Danger":             as[command.Danger],
+	"inline.Reflow":              as[inline.Reflow],
+	"command.Format":             as[command.Format],
+	"command.Kind":               as[command.Kind],
+	"command.Mode":               as[command.Mode],
+	"command.Origin":             as[command.Origin],
+	"command.SourceKind":         as[command.SourceKind],
+	"command.Surface":            as[command.Surface],
+	"command.Verdict":            as[command.Verdict],
+	"frame.Demand":               as[frame.Demand],
+	"frame.Gear":                 as[frame.Gear],
+	"frame.OutputEvent":          as[frame.OutputEvent],
+	"fuzzy.CaseMode":             as[fuzzy.CaseMode],
+	"fuzzy.Grade":                as[fuzzy.Grade],
+	"glyph.Tier":                 as[glyph.Tier],
+	"inputfilter.Action":         as[inputfilter.Action],
+	"inputfilter.MouseButton":    as[inputfilter.MouseButton],
+	"inputfilter.ReportKind":     as[inputfilter.ReportKind],
+	"keymap.ConflictKind":        as[keymap.ConflictKind],
+	"keymap.Event":               as[keymap.Event],
+	"keymap.Features":            as[keymap.Features],
+	"keymap.KeyFacts":            as[keymap.KeyFacts],
+	"keymap.Layer":               as[keymap.Layer],
+	"launch.Choice":              as[launch.Choice],
+	"lineedit.ComposerEventKind": as[lineedit.ComposerEventKind],
+	"lineedit.PasteMode":         as[lineedit.PasteMode],
+	"launch.Target":              as[launch.Target],
+	"layout.Axis":                as[layout.Axis],
+	"layout.SizeKind":            as[layout.SizeKind],
+	"layout.Span":                as[layout.Span],
+	"palette.Grouping":           as[palette.Grouping],
+	"pick.ChooserEventKind":      as[pick.ChooserEventKind],
+	"stream.BlockKind":           as[stream.BlockKind],
+	"stream.Style":               as[stream.Style],
+	"termcap.Brand":              as[termcap.Brand],
+	"termcap.ColorProfile":       as[termcap.ColorProfile],
+	"termcap.Disposition":        as[termcap.Disposition],
+	"termcap.Editor":             as[termcap.Editor],
+	"termcap.ModeSetting":        as[termcap.ModeSetting],
+	"termcap.Mux":                as[termcap.Mux],
+	"termcap.Origin":             as[termcap.Origin],
+	"termcap.Platform":           as[termcap.Platform],
+	"termcap.ProbeEventKind":     as[termcap.ProbeEventKind],
+	"termcap.ProbeHook":          as[termcap.ProbeHook],
+	"termcap.ReplyKind":          as[termcap.ReplyKind],
+	"termcap.Support":            as[termcap.Support],
+	"termkey.InputKind":          as[termkey.InputKind],
+	"termkey.Mod":                as[termkey.Mod],
+	"termsvc.ActivityState":      as[termsvc.ActivityState],
+	"termsvc.Display":            as[termsvc.Display],
+	"termsvc.Policy":             as[termsvc.Policy],
+	"termsvc.Protocol":           as[termsvc.Protocol],
+	"termsvc.Route":              as[termsvc.Route],
+	"termsvc.SkipReason":         as[termsvc.SkipReason],
+	"termsvc.Status":             as[termsvc.Status],
+	"termsvc.Urgency":            as[termsvc.Urgency],
+	"theme.Background":           as[theme.Background],
+	"theme.BorderStyle":          as[theme.BorderStyle],
+	"when.Kind":                  as[when.Kind],
+	"workspace.AnchorKind":       as[workspace.AnchorKind],
+	"workspace.Chrome":           as[workspace.Chrome],
 }
 
 // bitSets are the enums whose values are sets of bits, with
 // internal/enum's Bits text.
-var bitSets = map[string]bool{"command.Surface": true, "keymap.Features": true, "keymap.KeyFacts": true}
+var bitSets = map[string]bool{"command.Surface": true, "keymap.Features": true, "keymap.KeyFacts": true, "stream.Style": true, "termkey.Mod": true}
 
 // enumType is one enum the scan found: its key in enums, its package's
 // name and its own, its type, and the values of its constants with the
@@ -220,9 +249,10 @@ func TestOutOfRangeText(t *testing.T) {
 			for _, v := range e.values {
 				all |= v
 			}
-			bit := int64(1) << 7
-			if all&bit != 0 || all&1 == 0 {
-				t.Fatalf("%s: the test wants bit 0 named and bit 7 free, in %#x", e.key, all)
+			// The first bit above the named ones, which the type must hold.
+			bit := int64(1) << bits.Len64(uint64(all))
+			if all&1 == 0 || reflect.ValueOf(conv(1|bit)).Convert(reflect.TypeFor[int64]()).Int() != 1|bit {
+				t.Fatalf("%s: the test wants bit 0 named and a free bit above the named ones, in %#x", e.key, all)
 			}
 			s, m, _, _, missing := texts(conv(1 | bit))
 			if missing != "" {

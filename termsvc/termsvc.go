@@ -1,10 +1,13 @@
 // Package termsvc offers terminal services, notifications, the clipboard,
-// hyperlinks and shell-integration prompt marks, as Bubble Tea commands or
-// strings built from what termcap learned about the terminal
-// (docs/decisions/0005-MADR-terminal-capabilities-and-services.md §5).
+// hyperlinks and shell-integration prompt marks, as strings and decisions
+// built from what termcap learned about the terminal
+// (docs/decisions/0005-MADR-terminal-capabilities-and-services.md §5). It
+// links no Charm module but x/ansi, so a line-mode CLI can use it;
+// termsvc/termsvctea turns the same services into Bubble Tea commands
+// (docs/decisions/0020-MADR-charm-free-cores-glyphs-and-safetext.md D5).
 //
 // Nothing here writes to the terminal itself or starts a process. A
-// sequence leaves as a tea.Cmd or a string the caller places, and a native
+// sequence leaves as a string the caller places, and a native
 // clipboard or notifier is a hook the program supplies. Text from a
 // program, which may be an agent's, is stripped of control bytes before it
 // is encoded, so it cannot smuggle a sequence into the terminal.
@@ -23,8 +26,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/maccavelli/go-tui-lib/internal/sanitize"
-	"github.com/maccavelli/go-tui-lib/termcap"
+	"github.com/maccavelli/go-tui-lib/v2/internal/sanitize"
+	"github.com/maccavelli/go-tui-lib/v2/termcap"
 )
 
 // screenLimit is the longest string GNU screen passes on in one piece
@@ -47,22 +50,38 @@ func Wrap(c termcap.Caps, seq string) string {
 // ErrScheme is Link's error for a URL whose scheme it does not link.
 var ErrScheme = errors.New("termsvc: link scheme not allowed")
 
-// linkSchemes are the schemes Link accepts.
+// linkSchemes are the schemes a Linker with no Schemes accepts.
 var linkSchemes = []string{"http", "https", "file", "mailto"}
 
-// Link returns text as an OSC 8 hyperlink to rawURL, with params (such as
-// "id=x") on the opening sequence. It refuses any scheme but http, https,
-// file and mailto with ErrScheme, and a URL that does not parse with
-// url.Parse's error, and strips control bytes from the URL, the text and
-// the params. Lip Gloss's Style.Hyperlink is the styling path; Link is the
-// validating one.
+// Linker makes OSC 8 hyperlinks to the schemes it allows
+// (docs/decisions/0024-MADR-opt-in-and-opt-out-coverage.md A3).
+type Linker struct {
+	// Schemes are the schemes Link accepts, compared without case. Empty
+	// means http, https, file and mailto.
+	Schemes []string
+}
+
+// Link is Linker{}.Link: it accepts http, https, file and mailto.
 func Link(rawURL, text string, params ...string) (string, error) {
+	return Linker{}.Link(rawURL, text, params...)
+}
+
+// Link returns text as an OSC 8 hyperlink to rawURL, with params (such as
+// "id=x") on the opening sequence. It refuses any scheme but its own with
+// ErrScheme, and strips control bytes from the URL, the text and the
+// params. A URL that does not parse returns url.Parse's error. Lip Gloss's
+// Style.Hyperlink is the styling path; Link is the validating one.
+func (l Linker) Link(rawURL, text string, params ...string) (string, error) {
 	rawURL = strip(rawURL)
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return "", err
 	}
-	if !slices.Contains(linkSchemes, strings.ToLower(u.Scheme)) {
+	schemes := l.Schemes
+	if len(schemes) == 0 {
+		schemes = linkSchemes
+	}
+	if !slices.ContainsFunc(schemes, func(s string) bool { return strings.EqualFold(s, u.Scheme) }) {
 		return "", ErrScheme
 	}
 	clean := make([]string, len(params))
@@ -89,8 +108,10 @@ func CommandExecuted() string { return ansi.FinalTermCmdExecuted() }
 func CommandFinished(exit int) string { return ansi.FinalTermCmdFinished(strconv.Itoa(exit)) }
 
 // strip is sanitize.Line: escape sequences, controls, bidirectional and
-// invisible characters, and invalid UTF-8 removed, and each run of tabs
-// and line breaks one space (docs/decisions/0014-PLAN-hardening.md Step 2).
+// invisible characters removed, invalid UTF-8 shown as U+FFFD, and each
+// run of tabs and line breaks one space
+// (docs/decisions/0014-PLAN-hardening.md Step 2;
+// docs/decisions/0020-MADR-charm-free-cores-glyphs-and-safetext.md D9 S2).
 func strip(s string) string { return sanitize.Line(s) }
 
 // lineBreaks is a run of line breaks with the blanks around it.

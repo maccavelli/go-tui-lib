@@ -13,7 +13,7 @@ and pop-ups over them. Two packages do the work:
 Why they are built this way is in
 [0002-MADR](../decisions/0002-MADR-multi-pane-workspace-layouts.md). A
 complete, runnable session is `ExampleWorkspace_agentSession`
-(`go doc -all github.com/maccavelli/go-tui-lib/workspace`).
+(`go doc -all github.com/maccavelli/go-tui-lib/v2/workspace`).
 
 ## The program owns the program
 
@@ -141,6 +141,7 @@ changes. Optional interfaces add the rest:
 | `KeyMapper` | the pane's bindings, for a help footer |
 | `Changer` | `Changed() bool`, false to reuse the last view |
 | `EscConsumer` | for an overlay that handles `esc` itself |
+| `CommandConsumer` | `ConsumesCommand(id)`, for a pane or overlay that runs some matched commands itself |
 
 Messages reach panes like this:
 
@@ -174,6 +175,14 @@ if log, ok := ws.PaneAs[*logPane]("logs"); ok {
 `ws.Panes()` walks the panes focus moves through, in that order, and
 `ws.Plan().All()` walks every placed pane with its rectangle.
 
+A pane that draws as the workspace does reads `ws.Theme()`, which follows
+the terminal's profile and background, and `ws.WidthMethod()`; one that
+shows a command's key asks the keymap the workspace uses,
+`ws.Bindings().Shortcut(id, ws.KeyPath(), goos, glyphs)`, so a key the user
+rebound shows as it is. Read them when the pane draws, not once: the
+theme is rebuilt when the terminal reports its profile or background, and
+`SetBindings` replaces the keymap.
+
 ## Focus
 
 One pane has the keyboard: the focused pane, or the top modal overlay while
@@ -203,7 +212,10 @@ func (l list) View(width, height int) string { return strings.Join(l.items, "\n"
 
 The first pane is told in `ws.Init()`. Focus moves on the focus keys, a
 click, `ws.Focus(id)`, hiding the focused pane, and opening or closing a
-modal overlay. `ws.Focus(id)` while a modal overlay is open changes the
+modal overlay. When the focused pane is hidden, focus goes to the focus
+ring's first pane; `workspace.WithFocusFallback(f)` chooses instead, given
+the pane that lost it and the ring, and `workspace.FocusFallbackFunc` makes
+one of a function. A pane it names outside the ring is ignored. `ws.Focus(id)` while a modal overlay is open changes the
 focused pane, which is told when the overlay closes.
 
 A pointer pane may implement `Focuser` instead; its `Focus` and `Blur` are
@@ -273,13 +285,27 @@ n}`, `workspace.resize.direction` with `{"direction": "left"}`, and the
 rest. The workspace runs its own; any other command a key matches comes
 back to your `Update` as a `RequestMsg`, for your registry. A key no
 binding takes goes to the focused pane, or the top modal overlay, and an
-overlay that is an `EscConsumer` gets esc first. `WithKeyMap`, deprecated
+overlay that is an `EscConsumer` gets esc first. Built
+`WithoutOwnCommands()`, the workspace sends its own back too, so your
+registry runs them, with its gate policy, gate and auditor, once it holds
+`workspace.Commands(ws)`
+([the workspace's commands](commands.md#the-workspaces-commands)).
+
+A matched command that is not the workspace's own is offered first to
+whoever has the keyboard: the top modal overlay alone, when one is open;
+else the open overlays, top first, then the focused pane. The first that
+is a `CommandConsumer` and takes the ID is sent `workspace.CommandMsg` at
+once, in `Update`, so its commands run in the order their keys were
+pressed, as the [command palette](command-palette.md)'s moves do. A
+command nobody takes is the `RequestMsg` above. `WithKeyMap`, deprecated
 in `v0.11.0`, is gone in `v0.12.0`: see
 [moving from `workspace.KeyMap`](keymaps.md#moving-from-workspacekeymap).
 
 The same actions are also commands, `workspace.Commands(ws)`, for a
 palette, slash lines and agents: see
 [the workspace's commands](commands.md#the-workspaces-commands).
+`workspace.WithCatalog(c)` gives their results and reasons, and the help's
+names, in your `msgcat.Catalog`, by the IDs `workspace.Messages()` lists.
 
 The workspace is a `help.KeyMap`, and `ws.Help()` is a bubbles help model
 drawn with the workspace's glyphs and styles, so a help footer is one call:
@@ -303,7 +329,16 @@ With a mouse mode set:
 - a click focuses the pane under the pointer;
 - the wheel scrolls the pane under the pointer, focused or not;
 - dragging a separator resizes;
-- panes receive their mouse events in their own cells.
+- panes receive their mouse events in their own cells: Bubble Tea's four,
+  and any other `tea.MouseMsg` with a `WithMouse(tea.Mouse) tea.Msg`
+  method, which the workspace calls with the pointer in the pane's cells,
+  as `inputfilter/inputfiltertea`'s `CoalescedWheelMsg` has, so a
+  program's own mouse message reaches its pane too; one without the
+  method is dropped.
+
+`WithoutMouse()` turns all of it off. `WithoutMouseFocus()` keeps a click
+from focusing, and `WithoutMouseResize()` a drag from resizing; each
+leaves the rest, and the panes still get their events.
 
 A resize, by key, by drag or by `ws.Resize(sep, delta)`, moves the
 separator from where it is drawn, as far as the panes' bounds allow. The
@@ -330,6 +365,9 @@ focus, so `Update` returns it rather than dropping it.
   cursor, and `Anchor{Kind: workspace.OnPane, Pane: id}` relative to a pane.
 - **Size.** An overlay's pane gets `SizeMsg` with its content size when it
   opens, and again whenever a resize changes it.
+- **Bare.** `Overlay{…, Bare: true}` draws the pane alone at the overlay's
+  size, with no border and no title, so the pane draws its own chrome; it
+  may be as small as 1 by 1.
 - **Focus.** A modal overlay takes the keyboard: the focused pane gets
   `PaneBlurMsg`, and the overlay's pane `PaneFocusMsg`; closing it gives
   the keyboard back. A non-modal overlay changes no focus.
@@ -337,7 +375,12 @@ focus, so `Update` returns it rather than dropping it.
   overlay may share a pane's ID. Pushing an ID that is already open
   replaces that overlay, on top. `ws.SendOverlay(id, msg)` reaches an open
   overlay only; `ws.Send(id, msg)` tries a pane first, then an overlay.
-- **Closing.** `esc` or `ws.Pop()` closes it.
+- **Closing.** `esc` or `ws.Pop()` closes the top overlay. An overlay
+  closes itself by returning a command that sends `workspace.Close(id)`,
+  since calling `Pop` from its own `Update` would remove the overlay the
+  workspace is updating. However it closes, by these, or by a `Push` that
+  replaces its ID, its pane is sent `workspace.OverlayClosedMsg`, after
+  `PaneBlurMsg` if it had the keyboard, so it can cancel what it started.
 
 ## Text width
 

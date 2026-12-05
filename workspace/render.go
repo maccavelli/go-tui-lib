@@ -8,10 +8,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/maccavelli/go-tui-lib/glyph"
-	"github.com/maccavelli/go-tui-lib/internal/cells"
-	"github.com/maccavelli/go-tui-lib/internal/sanitize"
-	"github.com/maccavelli/go-tui-lib/layout"
+	"github.com/maccavelli/go-tui-lib/v2/glyph"
+	"github.com/maccavelli/go-tui-lib/v2/internal/cells"
+	"github.com/maccavelli/go-tui-lib/v2/internal/sanitize"
+	"github.com/maccavelli/go-tui-lib/v2/layout"
 )
 
 // regionKind is what a region of the frame shows.
@@ -68,8 +68,12 @@ func (w *Workspace) Render() string {
 	}
 	for _, o := range w.overlays {
 		r := w.overlayRect(o)
-		w.frame.Draw(w.renderBox(r, o.Pane, overlayView, o.ID, true), r)
-		w.regions = append(w.regions, region{kind: overlayRegion, id: o.ID, rect: r, inner: insetBorder(r)})
+		if o.Bare {
+			w.frame.Draw(w.viewOf(overlayView, o.ID, o.Pane, r.W, r.H, true), r)
+		} else {
+			w.frame.Draw(w.renderBox(r, o.Pane, overlayView, o.ID, true), r)
+		}
+		w.regions = append(w.regions, region{kind: overlayRegion, id: o.ID, rect: r, inner: overlayInner(o, r)})
 	}
 	slices.Reverse(w.regions) // top first: the last overlay, then separators, then panes
 	w.last = w.frame.Render()
@@ -108,7 +112,7 @@ func (w *Workspace) hit(x, y int) (region, bool) {
 // outside the pane.
 func (w *Workspace) Cursor() *tea.Cursor {
 	if o := w.modal(); o != nil {
-		return placeCursor(o.Pane, insetBorder(w.overlayRect(*o)))
+		return placeCursor(o.Pane, overlayInner(*o, w.overlayRect(*o)))
 	}
 	return w.paneCursor()
 }
@@ -494,7 +498,7 @@ func (w *Workspace) mouseEvent(msg tea.MouseMsg) tea.Cmd {
 	id := reg.id
 	switch reg.kind {
 	case sepRegion:
-		if _, ok := msg.(tea.MouseClickMsg); ok {
+		if _, ok := msg.(tea.MouseClickMsg); ok && !w.noMouseResize {
 			for _, s := range w.plan.Separators {
 				if s.ID == id {
 					pos := m.X
@@ -518,7 +522,7 @@ func (w *Workspace) mouseEvent(msg tea.MouseMsg) tea.Cmd {
 	case paneRegion:
 		pid := layout.PaneID(id)
 		var cmds []tea.Cmd
-		if _, ok := msg.(tea.MouseClickMsg); ok {
+		if _, ok := msg.(tea.MouseClickMsg); ok && !w.noMouseFocus {
 			cmds = append(cmds, w.Focus(pid))
 		}
 		if lm, ok := local(msg, reg.inner); ok {
@@ -530,7 +534,11 @@ func (w *Workspace) mouseEvent(msg tea.MouseMsg) tea.Cmd {
 }
 
 // local translates a mouse event into area's cells, or reports false when
-// the pointer is outside area, such as on a border or a title.
+// the pointer is outside area, such as on a border or a title. Bubble Tea's
+// four mouse messages are rebuilt; any other tea.MouseMsg with a
+// WithMouse(tea.Mouse) tea.Msg method, as inputfiltertea.CoalescedWheelMsg
+// has, is translated by calling it, and one without is dropped
+// (docs/decisions/0009-MADR-streaming-content-engine.md §6).
 func local(msg tea.MouseMsg, area layout.Rect) (tea.Msg, bool) {
 	m := msg.Mouse()
 	if !area.Contains(m.X, m.Y) {
@@ -538,7 +546,7 @@ func local(msg tea.MouseMsg, area layout.Rect) (tea.Msg, bool) {
 	}
 	m.X -= area.X
 	m.Y -= area.Y
-	switch msg.(type) {
+	switch e := msg.(type) {
 	case tea.MouseClickMsg:
 		return tea.MouseClickMsg(m), true
 	case tea.MouseReleaseMsg:
@@ -547,6 +555,8 @@ func local(msg tea.MouseMsg, area layout.Rect) (tea.Msg, bool) {
 		return tea.MouseMotionMsg(m), true
 	case tea.MouseWheelMsg:
 		return tea.MouseWheelMsg(m), true
+	case interface{ WithMouse(tea.Mouse) tea.Msg }:
+		return e.WithMouse(m), true
 	}
 	return nil, false
 }

@@ -7,75 +7,87 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// watcher is a fake that records which overlays were open when it was told
-// it closed.
-type watcher struct {
-	*fake
-	w      *Workspace
-	atTell [][]string
-}
+// closedMsg is what a closing overlay's command sends, so a test sees that
+// the workspace returned it.
+type closedMsg struct{ id string }
 
-func (c *watcher) Update(msg tea.Msg) (Pane, tea.Cmd) {
-	if _, ok := msg.(OverlayClosedMsg); ok {
-		c.atTell = append(c.atTell, slices.Clone(c.w.Overlays()))
-	}
+// closing is a fake whose Update answers OverlayClosedMsg with closedMsg.
+type closing struct{ *fake }
+
+func (c *closing) Update(msg tea.Msg) (Pane, tea.Cmd) {
 	c.fake.Update(msg)
+	if _, ok := msg.(OverlayClosedMsg); ok {
+		id := c.id
+		return c, func() tea.Msg { return closedMsg{id: id} }
+	}
 	return c, nil
 }
 
-// TestOverlayClosedMsg: each way the workspace closes an overlay sends its
-// pane one OverlayClosedMsg with its ID, after any PaneBlurMsg and once it
-// is no longer open (docs/decisions/0008-MADR-command-palette.md A7).
+// closes counts the OverlayClosedMsgs f got, and reports whether the first
+// came after a PaneBlurMsg.
+func closes(f *fake) (n int, afterBlur bool) {
+	blur := slices.Index(f.msgs, tea.Msg(PaneBlurMsg{}))
+	at := slices.Index(f.msgs, tea.Msg(OverlayClosedMsg{}))
+	return len(filter[OverlayClosedMsg](f.msgs)), blur >= 0 && at > blur
+}
+
+// TestOverlayClosedMsg: each way the workspace closes an overlay, Pop,
+// Close, the esc binding and a Push that replaces its ID, sends it
+// OverlayClosedMsg once, after PaneBlurMsg when it had the keyboard, and
+// returns its command; an overlay still open is sent none
+// (docs/decisions/0008-MADR-command-palette.md A6).
 func TestOverlayClosedMsg(t *testing.T) {
-	for _, c := range []struct {
+	cases := []struct {
 		name  string
 		modal bool
-		close func(r rig)
+		close func(w *Workspace) tea.Cmd
 	}{
-		{"esc", true, func(r rig) { r.w.Update(press("esc")) }},
-		{"Pop", true, func(r rig) { r.w.Pop() }},
-		{"Close", true, func(r rig) { r.w.Update(Close("dlg")) }},
-		{"replaced", true, func(r rig) {
-			r.w.Push(Overlay{ID: "dlg", Pane: &fake{id: "new"}, Width: 20, Height: 6, Modal: true})
+		{"pop", true, func(w *Workspace) tea.Cmd { return w.Pop() }},
+		{"close", true, func(w *Workspace) tea.Cmd { return w.Update(Close("dlg")) }},
+		{"esc", true, func(w *Workspace) tea.Cmd { return w.Update(press("esc")) }},
+		{"push", true, func(w *Workspace) tea.Cmd {
+			return w.Push(Overlay{ID: "dlg", Pane: &fake{id: "new"}, Width: 20, Height: 6, Modal: true})
 		}},
-		{"esc, not modal", false, func(r rig) { r.w.Update(press("esc")) }},
-		{"Pop, not modal", false, func(r rig) { r.w.Pop() }},
-	} {
-		t.Run(c.name, func(t *testing.T) {
+		{"close non-modal", false, func(w *Workspace) tea.Cmd { return w.Update(Close("dlg")) }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
 			r := newRig(t, 120, 40)
-			dlg := &watcher{fake: &fake{id: "dlg"}, w: r.w}
-			r.w.Push(Overlay{ID: "dlg", Pane: dlg, Width: 20, Height: 6, Modal: c.modal})
-			c.close(r)
-			got := filter[OverlayClosedMsg](dlg.msgs)
-			if len(got) != 1 || got[0].ID != "dlg" {
-				t.Fatalf("the pane was told %+v; want one OverlayClosedMsg for dlg", got)
+			under := &fake{id: "under"}
+			r.w.Push(Overlay{ID: "under", Pane: under, Width: 10, Height: 4})
+			dlg := &closing{fake: &fake{id: "dlg"}}
+			r.w.Push(Overlay{ID: "dlg", Pane: dlg, Width: 20, Height: 6, Modal: tc.modal})
+			if n, _ := closes(dlg.fake); n != 0 {
+				t.Fatalf("an open overlay got %d OverlayClosedMsgs", n)
 			}
-			if slices.Contains(dlg.atTell[0], "dlg") {
-				t.Errorf("when told, the open overlays were %q; want dlg gone", dlg.atTell[0])
+			msgs := run(tc.close(r.w))
+			n, afterBlur := closes(dlg.fake)
+			if n != 1 {
+				t.Fatalf("the closed overlay got %d OverlayClosedMsgs; want 1", n)
 			}
-			blur := slices.IndexFunc(dlg.msgs, func(m tea.Msg) bool { _, ok := m.(PaneBlurMsg); return ok })
-			told := slices.IndexFunc(dlg.msgs, func(m tea.Msg) bool { _, ok := m.(OverlayClosedMsg); return ok })
-			if c.modal && (blur < 0 || blur > told) {
-				t.Errorf("PaneBlurMsg at %d, OverlayClosedMsg at %d; want the blur first", blur, told)
+			if tc.modal && !afterBlur {
+				t.Errorf("OverlayClosedMsg came before PaneBlurMsg: %v", dlg.msgs)
+			}
+			if !slices.Contains(msgs, tea.Msg(closedMsg{id: "dlg"})) {
+				t.Errorf("the closed overlay's command was not returned: %v", msgs)
+			}
+			if n, _ := closes(under); n != 0 {
+				t.Errorf("the overlay beneath, still open, got %d OverlayClosedMsgs", n)
+			}
+			if slices.Contains(r.w.Overlays(), "dlg") && tc.name != "push" {
+				t.Errorf("dlg is still open: %v", r.w.Overlays())
 			}
 		})
 	}
-}
 
-// TestCoveredOverlayNotClosed: a modal overlay covered by another, and
-// uncovered again, is sent PaneBlurMsg and PaneFocusMsg, and never
-// OverlayClosedMsg.
-func TestCoveredOverlayNotClosed(t *testing.T) {
+	// An overlay closed beneath another, without the keyboard, is told too.
 	r := newRig(t, 120, 40)
-	dlg := &watcher{fake: &fake{id: "dlg"}, w: r.w}
-	r.w.Push(Overlay{ID: "dlg", Pane: dlg, Width: 20, Height: 6, Modal: true})
+	low := &closing{fake: &fake{id: "low"}}
+	r.w.Push(Overlay{ID: "low", Pane: low, Width: 20, Height: 6, Modal: true})
 	r.w.Push(Overlay{ID: "top", Pane: &fake{id: "top"}, Width: 20, Height: 6, Modal: true})
-	r.w.Pop()
-	if got := filter[OverlayClosedMsg](dlg.msgs); len(got) != 0 {
-		t.Errorf("a covered overlay was told %+v", got)
-	}
-	if len(filter[PaneBlurMsg](dlg.msgs)) != 1 || len(filter[PaneFocusMsg](dlg.msgs)) != 2 {
-		t.Errorf("the covered overlay's focus messages: %d blurs, %d focuses; want 1 and 2",
-			len(filter[PaneBlurMsg](dlg.msgs)), len(filter[PaneFocusMsg](dlg.msgs)))
+	low.reset()
+	run(r.w.Update(Close("low")))
+	if n, _ := closes(low.fake); n != 1 || low.got(PaneBlurMsg{}) {
+		t.Errorf("a covered overlay closed: %d OverlayClosedMsgs, blur %v; want 1 and no blur", n, low.got(PaneBlurMsg{}))
 	}
 }

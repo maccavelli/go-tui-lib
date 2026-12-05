@@ -1,0 +1,39 @@
+ 26|complete               yes
+ 25|timed_out              no
+ 43|terminal               xterm-256color (env)
+ 33|mux                    none (env)
+ 31|remote                 no (env)
+ 29|attributes             65;1;9
+ 42|kitty_keyboard         unsupported (query)
+ 24|keyboard_flags         0
+ 42|sync_output            unsupported (query)
+ 42|grapheme_width         unsupported (query)
+ 42|color_scheme_reports   unsupported (query)
+ 42|in_band_resize         unsupported (query)
+ 40|focus_events           supported (query)
+ 42|desktop_notify         unsupported (query)
+ 42|kitty_graphics         unsupported (query)
+ 42|sixel                  unsupported (query)
+ 33|dark                   no (query)
+ 30|background             #ffffff
+ 30|profile                ansi256
+ 36|brand                  unknown (env)
+ 36|env_brand              unknown (env)
+ 33|editor                 none (env)
+ 35|platform               native (env)
+ 31|legacy_console         no (env)
+ 24|tmux                   -
+ 24|foreground             -
+ 24|palette                -
+ 25|palette_known          no
+ 31|secondary_attributes   41;388;0
+  0|
+  8|findings
+ 78|recommendation         keyboard.kitty-unsupported: The terminal did not answer
+ 80|                       the Kitty keyboard query, so keys such as shift+enter may
+ 76|                       not be told apart. Fix: Use a terminal with the Kitty
+ 79|                       keyboard protocol, such as kitty, Ghostty, WezTerm, foot
+ 33|                       or iTerm2.
+ 71|recommendation         terminal.unknown: Nothing names the terminal, so
+ 71|                       capabilities that depend on it are off. Fix: Set
+ 68|                       TERM_PROGRAM, or let LC_TERMINAL through SSH.

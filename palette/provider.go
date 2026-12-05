@@ -7,124 +7,93 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/maccavelli/go-tui-lib/command"
-	"github.com/maccavelli/go-tui-lib/fuzzy"
-	"github.com/maccavelli/go-tui-lib/when"
+	"github.com/maccavelli/go-tui-lib/v2/command"
+	"github.com/maccavelli/go-tui-lib/v2/fuzzy"
+	"github.com/maccavelli/go-tui-lib/v2/msgcat"
+	"github.com/maccavelli/go-tui-lib/v2/when"
 )
 
-// Provider is a source of hits.
+// Provider is a source of hits (0008-MADR §4).
 type Provider interface {
-	// Name names the provider in a failure's row and its log record.
+	// Name is the provider's name, which a hit's Group defaults to and a
+	// failure's row shows.
 	Name() string
-	// Search yields the hits for a non-empty query until ctx is done or
-	// yield returns false. It runs off the event loop, in a goroutine of
-	// the palette's, once for each keystroke, with a fresh ctx; it must not
-	// call yield from more than one goroutine at a time. It sets each hit's
-	// Score, usually with in.Matcher.
-	Search(ctx context.Context, in Input, yield func(Hit) bool) error
+	// Search yields hits for a non-empty query until ctx is cancelled or
+	// yield returns false. It runs off the event loop, and is cancelled
+	// when the next keystroke starts a new search or the picker closes.
+	Search(ctx context.Context, s Search, yield func(Hit) bool) error
 }
 
-// Discoverer is a Provider that lists hits for an empty query, such as the
-// recently used ones, in the order it yields them. A Provider that is not
-// one shows nothing until the user types.
+// Discoverer is a Provider that also has hits for an empty query, such as
+// recent items. It is found by type assertion.
 type Discoverer interface {
 	Discover(ctx context.Context, yield func(Hit) bool) error
 }
 
-// Starter is a Provider that prepares itself once, before its first search
-// in each opening of the palette, such as by building an index. Start runs
-// off the event loop, with a context that ends when the palette closes, and
-// a search waits for it. An error fails the provider for that opening.
+// Starter is a Provider with work to do before its first search each time
+// the picker opens, such as walking a tree. It is found by type assertion.
+// Start runs off the event loop, once per opening, with a context that
+// closing the picker cancels; searches wait for it. An error from Start is
+// the provider's failure until the picker closes.
 type Starter interface {
 	Start(ctx context.Context) error
 }
 
-// Opener is a Provider that looks at the program when the palette opens.
-// Open is called on the event loop, with the when context of the opening,
-// before any search of that opening, for each provider available in it. A
-// provider reads there what is not safe to read from the goroutine it
-// searches in, such as a workspace, and searches what it read
-// (docs/decisions/0008-MADR-command-palette.md A8). Open must not block.
-type Opener interface {
-	Open(wc when.Context)
-}
-
-// Stopper is a Provider that releases what it holds when the palette
-// closes. Stop is called on the event loop, for each provider available in
-// that opening, after the opening's context is cancelled; a Search or Start
-// may still be returning when it runs.
+// Stopper is a Provider with something to release when the picker closes.
+// It is found by type assertion, and called only for a provider that was
+// used while the picker was open, once its searches have returned.
 type Stopper interface {
 	Stop()
 }
 
-// Prefixed is a Provider that owns a prefix, as ">" owns commands and "@"
-// files. A query that starts with it searches only the providers with that
-// prefix, the longest that matches, with the prefix and the spaces after it
-// removed. A query of "?" alone lists the prefixes, unless a provider owns
-// "?".
+// Prefixed is a Provider that owns a prefix: a query that starts with it
+// searches this provider alone, with the prefix taken off, as ">" does for
+// commands and "@" for files. A query of "?" lists the prefixes.
 type Prefixed interface {
 	Prefix() string
 }
 
-// Debouncer is a Provider whose search waits until typing has paused for
-// Debounce, such as 30 ms for files. A keystroke within it cancels the
-// search it delays. A duration of zero or less does not wait.
+// Debouncer is a Provider whose search waits after a keystroke, so that a
+// burst of keys searches once; the next keystroke cancels the wait.
 type Debouncer interface {
 	Debounce() time.Duration
 }
 
-// Input is what a provider searches for.
-type Input struct {
-	// Text is the query, without a provider's prefix.
-	Text string
-	// Matcher is Text compiled, once for each keystroke and shared by every
-	// provider. It is safe for concurrent use.
-	Matcher *fuzzy.Matcher
-	// WhenContext is the context the palette was opened in.
+// Search is what a provider is asked: the query's text, its matcher,
+// compiled once per keystroke and shared by every provider, and the when
+// values at the time the picker opened (0008-MADR §4, A2, A5.2).
+type Search struct {
+	Text        string
+	Matcher     *fuzzy.Matcher
 	WhenContext when.Context
+	// Catalog is the picker's WithCatalog, or nil: the words a provider
+	// gives its own rows in (0024-MADR A4).
+	Catalog msgcat.Catalog
 }
 
-// Hit is one result.
+// Hit is one result. Fields are added, never changed, so build one with a
+// keyed literal.
 type Hit struct {
-	// ID identifies the hit, stably: it keys de-duplication, where two hits
-	// with one ID keep the better score, and the recents. A hit without one
-	// is keyed by its provider's name and its Text.
-	ID string
-	// Text is the line shown and matched.
-	Text string
-	// Ranges are the matched byte ranges of Text, on grapheme cluster
-	// boundaries. A provider usually leaves them empty: the palette finds
-	// them with the query's Matcher for the rows it draws, and no others.
-	// A provider that matched Text some other way may set them.
-	Ranges []fuzzy.Range
-	// Score is how well Text matched the query.
-	Score fuzzy.Score
-	// Group is a category; empty means the provider's name.
-	Group string
-	// Help describes the hit on the help line while it is selected.
-	Help string
-	// Hint is a key hint. Empty, with Command set, means the key the
-	// keymap binds to Command.
-	Hint string
-	// Command is the command the hit runs, if it runs one.
-	Command command.ID
-	// Danger is the command's danger. Its zero value draws none, as for a
-	// hit that is not a command.
-	Danger command.Danger
-	// Disabled, when not empty, shows the hit with this reason, and it does
-	// not run.
-	Disabled string
-	// Params are the arguments to prompt for before Run.
-	Params []command.Param
-	// Run is what accepting the hit does. It is called on the event loop
-	// with the collected arguments as one JSON object, or nil, so a Run that
-	// blocks blocks the UI.
+	ID       string        // stable; keys recents and de-duplication
+	Text     string        // the line shown
+	Ranges   []fuzzy.Range // the matched ranges of Text, filled for drawn rows only
+	Score    fuzzy.Score
+	Group    string         // a category; the provider's name when empty
+	Help     string         // the selected hit's description line
+	Hint     string         // a key hint; the keymap's when empty and Command is set
+	Command  command.ID     // the command the hit runs, if it is one
+	Danger   command.Danger // a badge for a command's danger
+	Disabled string         // non-empty: shown with this reason, and not run
+	Params   []command.Param
+	// Run is what accepting the hit does, on the event loop, with the
+	// arguments collected for Params, or nil. A Run that blocks blocks the
+	// program.
 	Run func(args jsontext.Value) tea.Cmd
 }
 
-// Availability is where a provider is offered: When, a when expression,
-// is evaluated against the context the palette is opened in. An empty
-// When is always.
+// Availability says where a provider searches: When is an expression of
+// the when package, evaluated against the when values at the time the
+// picker opens. An empty When is everywhere.
 type Availability struct {
 	When string
 }

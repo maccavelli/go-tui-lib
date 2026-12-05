@@ -1,9 +1,20 @@
 name: CI
+# A push or pull request that changes only these documents runs
+# .github/workflows/docs.yml instead, whose paths list the same patterns;
+# the two lists must agree. A tag push is never path-filtered. Markdown
+# under command/testdata/ stays out of the list, since tests read it
+# (docs/decisions/0019-MADR-skip-full-ci-for-docs-only-pushes.md). The
+# documents' own readers run in docs.yml too, and
+# scripts/check_ci_filters.py, in the gates job, fails when the lists, the
+# triggers below, the readers or the shared checks drift apart
+# (docs/decisions/0022-MADR-align-docs-ci-and-disclosure-gates.md).
 on:
   push:
     branches: [main]
     tags: ['v*']
+    paths-ignore: ['*.md', 'docs/**/*.md', '.claude/**/*.md', '.grok/**/*.md', '.opencode/**/*.md']
   pull_request:
+    paths-ignore: ['*.md', 'docs/**/*.md', '.claude/**/*.md', '.grok/**/*.md', '.opencode/**/*.md']
 
 # One run per ref: a newer push, or a duplicate trigger for the same one,
 # cancels the older run
@@ -144,7 +155,7 @@ jobs:
           make vet
           test -z "$(gofmt -l .)"
           make tidy-check
-          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
           GOLANGCI_LINT="$(go env GOPATH)/bin/golangci-lint" make lint
       - name: govulncheck
         run: |
@@ -171,14 +182,26 @@ jobs:
       - name: precheck test
         shell: bash
         run: python3 scripts/go-precheck_test.py
-      # Scripts, Markdown and workflows are checked as the pre-add gate and
-      # the records require (go-selfupdate-lib docs/decisions/0003-MADR-remediate-debugging-pass-findings.md D9).
+      # The documents' checks, the same make line as docs.yml's, after the
+      # tests of the two scripts it adds: markdownlint at its pin, the
+      # records and links, the checks that read the documents, and the
+      # portable disclosure check
+      # (docs/decisions/0022-PLAN-align-docs-ci-and-disclosure-gates.md Phase 1).
+      - name: documents
+        shell: bash
+        run: |
+          python3 scripts/check_records_test.py
+          python3 scripts/check_disclosure_test.py
+          make markdownlint check-records docs-check disclosure-check
+      # Scripts and workflows are checked as the pre-add gate and the
+      # records require (go-selfupdate-lib docs/decisions/0003-MADR-remediate-debugging-pass-findings.md D9);
+      # markdownlint moved to the documents step (0022-PLAN Phase 1).
       # shellcheck is pinned to the release the pre-add hosts use (the
       # latest), checksum-verified, and first on PATH so actionlint's
       # embedded checks use it too. The runner's distribution copy is older
       # and reports differently (go-selfupdate-lib docs/decisions/0003-PLAN-remediate-debugging-pass-findings.md
       # deviation D5).
-      - name: shellcheck, markdownlint, actionlint
+      - name: shellcheck, actionlint, CI filters
         shell: bash
         env:
           SHELLCHECK_VERSION: v0.11.0
@@ -195,8 +218,12 @@ jobs:
           # The Python scripts compile (docs/decisions/0017-MADR-python-repository-scripts.md).
           python3 --version
           python3 -m py_compile scripts/*.py
-          npx --yes markdownlint-cli2@0.23.2
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          # This workflow's filters and docs.yml agree, and no ignored file
+          # has a reader that only this workflow runs
+          # (docs/decisions/0022-PLAN-align-docs-ci-and-disclosure-gates.md Phase 2).
+          python3 scripts/check_ci_filters_test.py
+          python3 scripts/check_ci_filters.py
       # The verification tools compile and pass their tests on the runner's
       # python3, the 3.12 floor; nothing here runs them on the repository
       # (docs/decisions/0018-MADR-python-verification-tools.md, item 7).

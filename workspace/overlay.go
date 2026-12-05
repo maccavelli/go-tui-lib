@@ -5,8 +5,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/maccavelli/go-tui-lib/internal/enum"
-	"github.com/maccavelli/go-tui-lib/layout"
+	"github.com/maccavelli/go-tui-lib/v2/internal/enum"
+	"github.com/maccavelli/go-tui-lib/v2/layout"
 )
 
 // AnchorKind is where an overlay is placed.
@@ -63,6 +63,11 @@ type Overlay struct {
 	// non-modal overlay takes only esc and the mouse events over it; other
 	// keys still reach the focused pane, which drives it.
 	Modal bool
+	// Bare draws the pane alone, at the overlay's size, with no border and
+	// no title, and at least 1 by 1 instead of 3 by 3. The zero value draws
+	// the chrome (docs/decisions/0024-MADR-opt-in-and-opt-out-coverage.md
+	// D6).
+	Bare bool
 }
 
 // Push opens an overlay above any already open and tells it its size. A
@@ -74,15 +79,13 @@ func (w *Workspace) Push(o Overlay) tea.Cmd {
 	was := w.focusTarget()
 	var cmds []tea.Cmd
 	if i := w.overlayIndex(o.ID); i >= 0 {
-		old := w.overlays[i]
 		if was == (focusTarget{overlay: true, id: o.ID}) {
 			// The replaced overlay had the keyboard: it loses it now, and
 			// nothing beneath gains it in between.
 			cmds = append(cmds, w.lose(was))
 			was = focusTarget{}
 		}
-		w.removeOverlay(i)
-		cmds = append(cmds, tellClosed(old))
+		cmds = append(cmds, w.removeOverlay(i))
 	}
 	w.overlays = append(w.overlays, o)
 	w.dirty = true
@@ -113,46 +116,37 @@ type closeMsg struct{ id string }
 // item 3).
 func Close(id string) tea.Msg { return closeMsg{id: id} }
 
-// OverlayClosedMsg tells an overlay's pane that the workspace closed the
-// overlay ID: by esc, Pop, Close, or a Push that replaced it. It comes
-// after the PaneBlurMsg an overlay with the keyboard is sent, and after the
-// overlay is removed, so a picker ends its work here, whether it was modal
-// or not (docs/decisions/0008-MADR-command-palette.md A7). A modal overlay
-// covered by another is sent PaneBlurMsg and stays open; only this message
-// says it closed.
-type OverlayClosedMsg struct {
-	ID string
-}
+// OverlayClosedMsg tells an overlay's pane, through its Update, that the
+// workspace has closed it: by Pop, Close, the esc binding, or a Push of
+// another overlay with its ID. It comes after PaneBlurMsg when the overlay
+// had the keyboard, and is the last message the pane gets as that overlay,
+// so a pane that runs work while it is open, as a picker runs its
+// searches, ends that work here
+// (docs/decisions/0008-MADR-command-palette.md A6).
+type OverlayClosedMsg struct{}
 
-// closeOverlay closes overlay i, moving the keyboard on if it had it, and
-// tells its pane.
+// closeOverlay closes overlay i, moving the keyboard on if it had it.
 func (w *Workspace) closeOverlay(i int) tea.Cmd {
-	o := w.overlays[i]
 	was := w.focusTarget()
 	var cmd tea.Cmd
-	if was == (focusTarget{overlay: true, id: o.ID}) {
+	if was == (focusTarget{overlay: true, id: w.overlays[i].ID}) {
 		cmd = w.lose(was)
 		was = focusTarget{}
 	}
-	w.removeOverlay(i)
-	return tea.Batch(cmd, tellClosed(o), w.moveFocus(was))
+	closed := w.removeOverlay(i)
+	return tea.Batch(cmd, closed, w.moveFocus(was))
 }
 
-// tellClosed sends o's pane OverlayClosedMsg, now that o is no longer open,
-// and returns its command.
-func tellClosed(o Overlay) tea.Cmd {
-	_, cmd := o.Pane.Update(OverlayClosedMsg{ID: o.ID})
-	return cmd
-}
-
-// removeOverlay removes overlay i and forgets its size and its cached
-// views. It sends no message.
-func (w *Workspace) removeOverlay(i int) {
+// removeOverlay sends overlay i OverlayClosedMsg, then removes it and
+// forgets its size and its cached views. It returns the overlay's command.
+func (w *Workspace) removeOverlay(i int) tea.Cmd {
+	cmd := w.updateOverlay(i, OverlayClosedMsg{})
 	id := w.overlays[i].ID
 	w.overlays = slices.Delete(w.overlays, i, i+1)
 	delete(w.osizes, id)
 	w.forget(overlayView, id)
 	w.dirty = true
+	return cmd
 }
 
 // overlayIndex is the position of the open overlay with id, or -1.
@@ -196,7 +190,11 @@ func (w *Workspace) updateOverlay(i int, msg tea.Msg) tea.Cmd {
 
 // overlayRect places an overlay in the workspace.
 func (w *Workspace) overlayRect(o Overlay) layout.Rect {
-	ow, oh := min(max(o.Width, 3), w.width), min(max(o.Height, 3), w.height)
+	least := 3 // a border and one cell inside it
+	if o.Bare {
+		least = 1
+	}
+	ow, oh := min(max(o.Width, least), w.width), min(max(o.Height, least), w.height)
 	r := layout.Rect{X: (w.width - ow) / 2, Y: (w.height - oh) / 2, W: ow, H: oh}
 	switch o.Anchor.Kind {
 	case BelowCursor:
@@ -217,8 +215,17 @@ func (w *Workspace) overlayRect(o Overlay) layout.Rect {
 	return r
 }
 
-// overlayContent is an overlay's content size: its rectangle less a border.
+// overlayContent is an overlay's content size: its rectangle less a
+// border, or all of it when it is bare.
 func (w *Workspace) overlayContent(o Overlay) SizeMsg {
-	in := insetBorder(w.overlayRect(o))
+	in := overlayInner(o, w.overlayRect(o))
 	return SizeMsg{Width: in.W, Height: in.H}
+}
+
+// overlayInner is the content area of o placed at r.
+func overlayInner(o Overlay, r layout.Rect) layout.Rect {
+	if o.Bare {
+		return r
+	}
+	return insetBorder(r)
 }

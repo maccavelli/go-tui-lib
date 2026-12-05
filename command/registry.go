@@ -11,11 +11,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	tea "charm.land/bubbletea/v2"
-
-	"github.com/maccavelli/go-tui-lib/internal/sanitize"
-	"github.com/maccavelli/go-tui-lib/internal/teamsg"
-	"github.com/maccavelli/go-tui-lib/when"
+	"github.com/maccavelli/go-tui-lib/v2/internal/sanitize"
+	"github.com/maccavelli/go-tui-lib/v2/msgcat"
+	"github.com/maccavelli/go-tui-lib/v2/when"
 )
 
 // The registry's errors, wrapped with detail; test them with errors.Is
@@ -62,7 +60,9 @@ type Registry struct {
 	prefixer func(Source) string
 	loop     atomic.Pointer[loopState] // the program's loop, or nil
 	running  running
-	maxArg   int // the largest request's arguments, and slash or command line, in bytes
+	maxArg   int            // the largest request's arguments, and slash or command line, in bytes
+	bare     bool           // WithoutBuiltins: NewRegistry adds none of its own commands
+	catalog  msgcat.Catalog // WithCatalog
 }
 
 // DefaultMaxArgBytes is the largest request's arguments a registry takes,
@@ -115,7 +115,7 @@ type entry struct {
 // closed when it is detached. WithLoop's done is nil: it is never
 // detached.
 type loopState struct {
-	send func(tea.Msg)
+	send func(any)
 	done chan struct{}
 }
 
@@ -153,13 +153,21 @@ func WithPrefixer(f func(Source) string) RegistryOption {
 // Update must use Dispatch, not Run, or it waits for itself.
 //
 // WithLoop is a permanent Attach, for a registry whose program runs for its
-// whole life.
-func WithLoop(send func(tea.Msg)) RegistryOption {
+// whole life. commandtea.WithLoop takes a program's Send as it is.
+func WithLoop(send func(any)) RegistryOption {
 	return registryOptionFunc(func(r *Registry) { r.loop.Store(&loopState{send: send}) })
 }
 
+// WithoutBuiltins makes NewRegistry add none of its own commands:
+// BuiltinList, BuiltinDescribe and BuiltinQuit. A program registers its
+// own under those IDs, or under others.
+func WithoutBuiltins() RegistryOption {
+	return registryOptionFunc(func(r *Registry) { r.bare = true })
+}
+
 // NewRegistry returns a registry at version 0 holding only its own
-// commands: command.list, command.describe and app.quit.
+// commands: command.list, command.describe and app.quit, or none under
+// WithoutBuiltins.
 func NewRegistry(o ...RegistryOption) *Registry {
 	r := &Registry{maxArg: DefaultMaxArgBytes}
 	r.policy.always = map[alwaysKey]Verdict{}
@@ -168,14 +176,24 @@ func NewRegistry(o ...RegistryOption) *Registry {
 		f.apply(r)
 	}
 	d := r.draftOf(&snapshot{}, nil)
-	for _, c := range r.builtins() {
-		if err := d.addBuiltin(c); err != nil {
-			panic(err) // the registry's own commands are fixed; this is a bug
+	if !r.bare {
+		for _, c := range r.builtins() {
+			if err := d.addBuiltin(c); err != nil {
+				panic(err) // the registry's own commands are fixed; this is a bug
+			}
 		}
 	}
 	r.snap.Store(newSnapshot(0, d.entries, nil))
 	return r
 }
+
+// Forget drops the AllowAlways or RejectAlways answer remembered for id
+// and caller, so the gate is asked again. Forgetting what was not
+// remembered does nothing.
+func (r *Registry) Forget(id ID, caller string) { r.policy.forget(id, caller, false) }
+
+// ForgetAll drops every remembered answer, for every command and caller.
+func (r *Registry) ForgetAll() { r.policy.forget("", "", true) }
 
 // Register adds built-in commands, all or none. It is an error for an ID
 // to be malformed or taken, for a slash name or alias to be malformed or
@@ -460,19 +478,17 @@ func (e *entry) holds(c when.Context) bool {
 // Version counts the changes since NewRegistry. It never falls.
 func (r *Registry) Version() uint64 { return r.snap.Load().version }
 
-// Watch returns a command that waits for the registry's next change and
-// then returns ChangedMsg, with a ConflictMsg when that change renamed or
-// refused a command (docs/decisions/0006-MADR-command-registry.md A6). The
-// host issues it again after each ChangedMsg, as with any subscription.
-// It waits for ever; WatchContext stops waiting.
-func (r *Registry) Watch() tea.Cmd { return r.WatchContext(context.Background()) }
-
-// WatchContext is Watch, and returns a nil message, which Bubble Tea
-// ignores, once ctx ends: a program that stops listening cancels ctx, and
-// leaves no goroutine waiting.
-func (r *Registry) WatchContext(ctx context.Context) tea.Cmd {
+// Watch returns an effect that waits for the registry's next change and
+// then returns ChangedMsg, with a ConflictMsg, as an []Effect of the two,
+// when that change renamed or refused a command
+// (docs/decisions/0006-MADR-command-registry.md A6). The host runs it again
+// after each ChangedMsg, as with any subscription. Once ctx ends it stops
+// waiting and returns nil: a host that stops listening cancels ctx, and
+// leaves no goroutine waiting. commandtea.Watch and WatchContext give a
+// Bubble Tea program the same as a tea.Cmd.
+func (r *Registry) Watch(ctx context.Context) Effect {
 	s := r.snap.Load()
-	return func() tea.Msg {
+	return func() any {
 		select {
 		case <-s.changed:
 		case <-ctx.Done():
@@ -483,7 +499,8 @@ func (r *Registry) WatchContext(ctx context.Context) tea.Cmd {
 		if len(next.conflicts) == 0 {
 			return changed
 		}
-		return tea.BatchMsg{teamsg.Cmd(changed), teamsg.Cmd(ConflictMsg{Conflicts: slices.Clone(next.conflicts)})}
+		conflict := ConflictMsg{Conflicts: slices.Clone(next.conflicts)}
+		return []Effect{func() any { return changed }, func() any { return conflict }}
 	}
 }
 

@@ -83,9 +83,27 @@ and `zoom`, and two commands with one slash name cannot both register.
 - **When the policy asks,** it asks the registry's `Gate`
   (`command.WithGate`), typically your permission dialog. Without one, the
   request is refused. `AllowAlways` and `RejectAlways` are remembered per
-  command and caller. A `Request` with its own `Gate` is asked instead,
+  command and caller, until `r.Forget(id, caller)` drops one or
+  `r.ForgetAll()` drops every one, for a "forget my choices" command or a
+  new session. A `Request` with its own `Gate` is asked instead,
   for that request only (A9); that is how your CLI's `--yes` approves
   one command (see "Run commands from your own CLI").
+- **The table is a default.** `command.WithGatePolicy(p)` replaces it: a
+  `command.GatePolicy`'s `Asks(c, o)` says whether the gate is asked
+  before command `c` runs for origin `o`, and `command.GatePolicyFunc`
+  makes one of a function. `command.DefaultGatePolicy()` is the table, for
+  a policy that changes only what it means to; a nil policy keeps it. A
+  policy's panic refuses the request, as a gate's does
+  ([0024-MADR](../decisions/0024-MADR-opt-in-and-opt-out-coverage.md)
+  D4):
+
+  ```go
+  strict := command.GatePolicyFunc(func(c command.Command, o command.Origin) bool {
+      return c.Danger == command.Destructive || command.DefaultGatePolicy().Asks(c, o)
+  })
+  r := command.NewRegistry(command.WithGate(dialog), command.WithGatePolicy(strict))
+  ```
+
 - **Every request is audited** when you pass `command.WithAuditor`.
   `command.SlogAuditor(logger)` writes a record per request to your
   logger, with `secret` values masked; `command.AuditorFunc` makes an
@@ -107,18 +125,18 @@ and `zoom`, and two commands with one slash name cannot both register.
 ## Run commands from your program
 
 ```go
-r := command.NewRegistry(command.WithGate(dialog), command.WithLoop(program.Send))
+r := command.NewRegistry(command.WithGate(dialog), commandtea.WithLoop(program.Send))
 if err := r.Register(search); err != nil { … }
 if err := r.Register(workspace.Commands(ws)...); err != nil { … }
 
-func (m *model) Init() tea.Cmd { return tea.Batch(m.ws.Init(), m.r.Watch()) }
+func (m *model) Init() tea.Cmd { return tea.Batch(m.ws.Init(), commandtea.Watch(m.r)) }
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
     switch msg := msg.(type) {
     case command.LoopMsg: // an agent's command, run here on the loop
-        return m, msg.Run()
+        return m, commandtea.RunLoop(msg)
     case command.ChangedMsg: // the commands changed; listen again
-        return m, m.r.Watch()
+        return m, commandtea.Watch(m.r)
     case command.ConflictMsg: // a loaded command was renamed or refused
         m.toast(msg.Conflicts)
     case command.QuitRequestMsg: // app.quit; quitting stays yours
@@ -127,7 +145,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
         if msg.Err != nil { m.toast(msg.Err) }
     case tea.KeyPressMsg:
         if msg.String() == "f2" {
-            return m, m.r.Dispatch(context.Background(), command.Request{
+            return m, commandtea.Dispatch(context.Background(), m.r, command.Request{
                 ID: "workspace.zoom", Origin: command.OriginKey, WhenContext: m.ws.WhenContext(),
             })
         }
@@ -138,9 +156,17 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 - **`Dispatch`** is for `Update`. A `Loop` command, the default mode,
   runs at once, and `Dispatch` returns its `Result.Cmd` with a
-  `ResultMsg`. An `Async` command runs inside the returned `tea.Cmd`,
-  under a context `Cancel` and `CancelAll` reach; `WithExclusive` makes a
-  new run cancel the last.
+  `ResultMsg`. An `Async` command runs inside the returned effect, under a
+  context `Cancel` and `CancelAll` reach; `WithExclusive` makes a new run
+  cancel the last.
+- **`command` needs no Bubble Tea.** An effect is a `command.Effect`, a
+  `func() any` whose value is a message, `nil`, or an `[]command.Effect`
+  to run as one batch. `command/commandtea` gives a Bubble Tea program
+  the same as `tea.Cmd`s: `commandtea.Dispatch`, `Watch` and
+  `WatchContext`, `RunLoop` for a `LoopMsg`, `Attach` and `WithLoop` with
+  `program.Send`, and `commandtea.Cmd` and `commandtea.Effect` to convert;
+  a handler returns `Result{Cmd: commandtea.Effect(ws.Zoom(id))}`. A
+  line-mode CLI runs `r.Dispatch`'s effect and its batch itself.
 - **`Run`** runs to completion and returns the `Result`, for your CLI,
   agents and tests. Under `WithLoop` it hands a `Loop` command to your
   `Update` as a `LoopMsg` and waits, so an agent's tool call, which
@@ -152,14 +178,19 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
   and holds the value and the stack. Its text names the command only,
   since the value may hold a secret. Your TUI keeps running. A gate's
   panic refuses the request.
-- **`WatchContext(ctx)`** is `Watch` that gives up when `ctx` ends, so a
-  program that stops listening leaves no goroutine waiting.
+- **`commandtea.WatchContext(ctx, r)`** is `Watch` that gives up when
+  `ctx` ends, so a program that stops listening leaves no goroutine
+  waiting. The core's `r.Watch(ctx)` takes the context itself.
 - **Reads are lock-free.** `Lookup`, `Slash`, `All` and `Available` read
   one snapshot, and are safe from any goroutine.
 - **The registry's own commands,** registered by `NewRegistry`:
   `command.list` and `command.describe`, so an agent can find what it may
   call, and `app.quit`, which only sends `QuitRequestMsg`. None has a
-  slash name, so none clashes with yours (A5).
+  slash name, so none clashes with yours (A5). `command.WithoutBuiltins()`
+  leaves all three out, for a program that brings its own; their IDs are
+  `command.BuiltinList`, `BuiltinDescribe` and `BuiltinQuit`, for
+  `r.Remove` and for a replacement. A policy that names `BuiltinQuit` gates
+  `app.quit`.
 
 ## Availability
 
@@ -185,6 +216,9 @@ mode =~ /^insert/i
 - **`Available(context, surface)`** lists the commands a palette, a slash
   popup or help shows: not hidden, offered on that surface, with `When`
   true.
+- **A context of your own** is a `when.Context`: `when.Map` holds values,
+  `when.Layered` asks several in turn, and `when.ContextFunc` makes one of
+  a function, such as one that reads your program's state as it is.
 
 ## Slash commands
 
@@ -277,6 +311,9 @@ res := r.CallMCP(ctx, call.Name, call.Arguments, client.Name) // a tools/call re
   apply, and returns a `CallToolResult` with `resultType: "complete"`. An
   unknown tool, bad arguments, a refusal or a failure is `isError: true`
   with a sentence the model can act on, never a protocol error.
+  `command.WithCatalog(c)` gives those sentences, and the built-in
+  `command.describe`'s words, in your `msgcat.Catalog`, by the IDs
+  `command.Messages()` lists.
 - **What your MCP server still owns** under 2026-07-28:
   - the `tools/list` envelope: `tools`, `resultType: "complete"`, and the
     required `ttlMs` and `cacheScope` (`"private"` suits a program's own
@@ -321,6 +358,12 @@ TUI:
 - **A pane or split the workspace does not have** is a
   `*command.ArgError`. The workspace's key bindings keep working beside
   the commands.
+- **The workspace runs its keys' commands itself,** past your registry,
+  unless it is built `workspace.WithoutOwnCommands()`. Then a key bound to
+  a `workspace.*` command comes back as a `RequestMsg`, as any other
+  command does, and a registry holding `workspace.Commands(ws)` runs it
+  through your gate policy, gate and auditor. An overlay that consumes esc
+  still takes it first.
 
 ## Run commands from your own CLI
 
@@ -628,10 +671,11 @@ func tui(ctx context.Context, s launch.Streams, r *command.Registry, m session) 
   `Reason` token. Its rules, in order:
   1. `ChoicePlain`: plain, `launch.requested-plain`.
   2. Unless `ChoiceTUI`: the variable `Config.NoInputEnv` names, set and
-     not empty (`launch.no-input-variable`), then `CI` set, not empty, and
-     neither `false` nor `0` (`launch.ci`). A flag outranks the
-     environment, so `--tui` skips both.
-  3. `TERM=dumb`, whatever the choice: `launch.dumb-terminal`.
+     not empty (`launch.no-input-variable`), then, unless
+     `Config.IgnoreCI`, `CI` set, not empty, and neither `false` nor `0`
+     (`launch.ci`). A flag outranks the environment, so `--tui` skips both.
+  3. `TERM=dumb`, whatever the choice, unless `Config.AllowDumb`:
+     `launch.dumb-terminal`.
   4. The input: `In` if it is a terminal (`launch.input-not-terminal`
      otherwise).
   5. The drawing stream: `Out` if it is a terminal
@@ -644,6 +688,14 @@ func tui(ctx context.Context, s launch.Streams, r *command.Registry, m session) 
   or `false`, raises them. On Windows with no `TERM`, the system's build
   number counts too
   ([0013-MADR](../decisions/0013-MADR-cli-integration-helpers.md) A1.7).
+- **The rules are defaults.** `Config.AllowDumb` lets the decision go on
+  under `TERM=dumb`, for a TUI that draws without moving the cursor, and
+  `Config.IgnoreCI` stops `CI` vetoing, for a TUI in a CI job's own
+  terminal; both are false by default. A program that decides its own way
+  builds its `Decision` with `launch.ColorProfile(s)` and
+  `launch.GlyphTier(s)`, the helpers `Decide` gives `Profile` and `Glyphs`
+  from; `ColorProfile` of the stream the TUI draws on, passed as `Out`, is
+  `UIProfile`.
 - **`Run`** starts Bubble Tea on the decision's streams, with no signal
   handler: cancel `ctx` from your own `signal.NotifyContext`. It returns
   the final model as your type.
@@ -657,7 +709,9 @@ func tui(ctx context.Context, s launch.Streams, r *command.Registry, m session) 
     Bubble Tea's error as it is: the user or the program ended it.
 - **`Run` never sets the alternate screen;** your `View` does. A final
   model with an `Epilogue() string` method has it printed to `Out` after
-  a clean end, for a resume hint.
+  a clean end, for a resume hint. `launch.WithEpilogueWriter(w)` writes it
+  to `w` instead, and `launch.WithoutEpilogue()` writes it nowhere, for a
+  program that prints it itself from the model `Run` returns.
 
 ### The flags in each framework
 
@@ -766,9 +820,11 @@ fits `FromSource`.
   the TUI runs, so an agent's `Loop` command runs on the program's loop.
   It is detached on every outcome, and a `Loop` command run after that
   runs on its caller, at once.
-- **`launch.WithRestorer(p)`** with your `*termcap.Prober` writes its
+- **`launch.WithRestorer(p)`** with your `*termcaptea.Prober` writes its
   resets, such as mode 2031's, to the TUI's stream on every outcome, a
   crash included, so the CLI mode's input gets no colour-scheme reports.
+  `launch.RestorerFunc` makes a `Restorer` of a function, for a mode your
+  program set itself.
 - **`launch.OnStart(f)`** calls `f` with the `*tea.Program` before it
   runs, so a goroutine of yours can `Send` to it.
 - **`launch.WithFilter`** is `tea.WithFilter`, given your own model;

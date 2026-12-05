@@ -7,12 +7,11 @@ import (
 	"strings"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/maccavelli/go-tui-lib/internal/enum"
-	"github.com/maccavelli/go-tui-lib/internal/sanitize"
-	"github.com/maccavelli/go-tui-lib/termcap"
+	"github.com/maccavelli/go-tui-lib/v2/internal/enum"
+	"github.com/maccavelli/go-tui-lib/v2/internal/sanitize"
+	"github.com/maccavelli/go-tui-lib/v2/termcap"
 )
 
 // TitleRunes is the longest window title SanitizeTitle keeps.
@@ -126,22 +125,21 @@ func parseActivityState(name string) (ActivityState, bool) {
 // ActivityInterval is how often the beacon repeats.
 const ActivityInterval = 5 * time.Second
 
-// ActivityTickMsg is ActivityBeacon's tick.
+// ActivityTickMsg is termsvctea.ActivityBeacon's tick.
 type ActivityTickMsg struct{ At time.Time }
-
-// ActivityBeacon is the beacon's timer: it delivers ActivityTickMsg after
-// ActivityInterval. A program that opts in writes Activity on each tick
-// and returns ActivityBeacon again.
-func ActivityBeacon() tea.Cmd {
-	return tea.Tick(ActivityInterval, func(t time.Time) tea.Msg { return ActivityTickMsg{At: t} })
-}
 
 // Pointer is the OSC 22 sequence that sets the mouse pointer's shape, such
 // as "pointer" over a link, or "" for the terminal's default. Only Ghostty
-// and kitty outside a multiplexer take it; elsewhere it is "".
+// and kitty outside a multiplexer take it; elsewhere it is "". A
+// PointerSupport that was set decides instead: Supported sends it, any
+// other value does not.
 func Pointer(c termcap.Caps, shape string) string {
 	brand := c.Brand.Value
-	if c.Mux.Value != termcap.NoMux || brand != termcap.BrandGhostty && brand != termcap.BrandKitty {
+	if f := c.PointerSupport; f.Origin != termcap.NotQueried {
+		if f.Value != termcap.Supported {
+			return ""
+		}
+	} else if c.Mux.Value != termcap.NoMux || brand != termcap.BrandGhostty && brand != termcap.BrandKitty {
 		return ""
 	}
 	shape = sanitize.Token(shape, func(r rune) bool { return r >= 'a' && r <= 'z' || r == '-' })
@@ -154,8 +152,11 @@ func Pointer(c termcap.Caps, shape string) string {
 // ProgressSupported reports whether View.ProgressBar (OSC 9;4) shows as a
 // progress bar: on Ghostty, WezTerm, and iTerm2 3.6 or later, whose
 // version comes from its XTVERSION reply. Older iTerm2 shows it as alert
-// text.
+// text. A ProgressSupport that was set decides instead.
 func ProgressSupported(c termcap.Caps) bool {
+	if f := c.ProgressSupport; f.Origin != termcap.NotQueried {
+		return f.Value == termcap.Supported
+	}
 	switch c.Brand.Value {
 	case termcap.BrandGhostty, termcap.BrandWezTerm:
 		return true

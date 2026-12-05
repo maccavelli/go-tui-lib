@@ -6,9 +6,7 @@ import (
 	"fmt"
 	"image/color"
 
-	"github.com/charmbracelet/colorprofile"
-
-	"github.com/maccavelli/go-tui-lib/internal/enum"
+	"github.com/maccavelli/go-tui-lib/v2/internal/enum"
 )
 
 // Caps is what is known about the terminal. A field is added, never
@@ -17,21 +15,22 @@ import (
 //
 // Caps marshals to JSON with every zero field left out, so a zero Caps is
 // {}. Enumerations are written by name, Background as #rrggbb and Profile by
-// its name.
+// its token. Profile is also read in colorprofile's spelling, as a report
+// of schema version 1 wrote it.
 type Caps struct {
 	Complete bool `json:"complete,omitzero"`  // the DA1 sentinel arrived
 	TimedOut bool `json:"timed_out,omitzero"` // the timeout fired first
 
 	Terminal   Fact[string] `json:"terminal,omitzero"`   // XTVERSION reply, else TERM_PROGRAM, else TERM
 	Mux        Fact[Mux]    `json:"mux,omitzero"`        // TMUX, STY or ZELLIJ, or an XTVERSION of tmux
-	Remote     Fact[bool]   `json:"remote,omitzero"`     // SSH_TTY or SSH_CONNECTION in tea.EnvMsg
+	Remote     Fact[bool]   `json:"remote,omitzero"`     // SSH_TTY or SSH_CONNECTION in the Env
 	Attributes []int        `json:"attributes,omitzero"` // the DA1 reply
 
 	KittyKeyboard Fact[Support] `json:"kitty_keyboard,omitzero"`
-	KeyboardFlags int           `json:"keyboard_flags,omitzero"` // from tea.KeyboardEnhancementsMsg
+	KeyboardFlags int           `json:"keyboard_flags,omitzero"` // the flags the CSI ? u reply held
 
-	SyncOutput         Fact[Support] `json:"sync_output,omitzero"`          // mode 2026, observed from tea's query
-	GraphemeWidth      Fact[Support] `json:"grapheme_width,omitzero"`       // mode 2027, observed from tea's query
+	SyncOutput         Fact[Support] `json:"sync_output,omitzero"`          // mode 2026, from tea's query or the probe's
+	GraphemeWidth      Fact[Support] `json:"grapheme_width,omitzero"`       // mode 2027, from tea's query or the probe's
 	ColorSchemeReports Fact[Support] `json:"color_scheme_reports,omitzero"` // mode 2031
 	InBandResize       Fact[Support] `json:"in_band_resize,omitzero"`       // mode 2048
 	FocusEvents        Fact[Support] `json:"focus_events,omitzero"`         // mode 1004
@@ -40,9 +39,9 @@ type Caps struct {
 	KittyGraphics Fact[Support] `json:"kitty_graphics,omitzero"` // the APC G query
 	Sixel         Fact[Support] `json:"sixel,omitzero"`          // 4 in the DA1 reply
 
-	Dark       Fact[bool]           `json:"dark,omitzero"` // the appearance chain (MADR A1)
-	Background color.Color          `json:"-"`             // OSC 11, when it replied
-	Profile    colorprofile.Profile `json:"-"`             // from tea.ColorProfileMsg
+	Dark       Fact[bool]   `json:"dark,omitzero"` // the appearance chain (MADR A1)
+	Background color.Color  `json:"-"`             // OSC 11, when it replied
+	Profile    ColorProfile `json:"-"`             // the host's detection: tea.ColorProfileMsg, or Probe.SetColorProfile
 
 	// Added by MADR A1 and A4.
 
@@ -58,6 +57,26 @@ type Caps struct {
 	PaletteKnown bool            `json:"palette_known,omitzero"` // all 16 replied
 
 	SecondaryAttributes []int `json:"secondary_attributes,omitzero"` // the DA2 reply
+
+	// Added by 0024-MADR D5 and A3: a program's word on one view, which
+	// that view reads first once its origin is not NotQueried, so the
+	// view changes and the brand does not. A program sets them through
+	// WithOverride, with origin Override.
+
+	LinksSupport        Fact[Support] `json:"links_support,omitzero"`         // Links().OSC8
+	NotifyOSC9Support   Fact[Support] `json:"notify_osc9_support,omitzero"`   // Notifications().OSC9
+	NotifyOSC777Support Fact[Support] `json:"notify_osc777_support,omitzero"` // Notifications().OSC777
+	KeyboardRequest     Fact[int]     `json:"keyboard_request,omitzero"`      // Keyboard().Request, the flags
+	PointerSupport      Fact[Support] `json:"pointer_support,omitzero"`       // termsvc.Pointer
+	ProgressSupport     Fact[Support] `json:"progress_support,omitzero"`      // termsvc.ProgressSupported
+}
+
+// viewFacts are the fields a program sets to override one view. Report
+// leaves each out until it is set, so a report without them is as it was
+// (docs/decisions/0024-PLAN-terminal-text-and-convention-opt-outs.md
+// Step 2, D7).
+var viewFacts = []string{
+	"LinksSupport", "NotifyOSC9Support", "NotifyOSC777Support", "KeyboardRequest", "PointerSupport", "ProgressSupport",
 }
 
 // caps is Caps without its methods, so the JSON methods can embed it.
@@ -76,7 +95,7 @@ type capsJSON struct {
 // value, which only a program's own values can hold, is written as U+FFFD.
 func (c Caps) MarshalJSON() ([]byte, error) {
 	j := capsJSON{caps: caps(c), Background: hex(c.Background), Foreground: hex(c.Foreground)}
-	if c.Profile != colorprofile.Unknown {
+	if c.Profile != ProfileUnknown {
 		j.Profile = c.Profile.String()
 	}
 	if c.Palette != ([16]color.Color{}) {
@@ -141,14 +160,4 @@ func (c *Caps) UnmarshalJSON(b []byte) error {
 		c.Profile = p
 	}
 	return nil
-}
-
-// parseProfile reads a profile's String.
-func parseProfile(s string) (colorprofile.Profile, bool) {
-	for p := colorprofile.Unknown; p <= colorprofile.TrueColor; p++ {
-		if p.String() == s {
-			return p, true
-		}
-	}
-	return colorprofile.Unknown, false
 }

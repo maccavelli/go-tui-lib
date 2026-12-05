@@ -4,38 +4,39 @@ import (
 	"slices"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
 // KeyboardCaps is the keyboard, as a program should use it.
 type KeyboardCaps struct {
 	Kitty Fact[Support] // the Kitty keyboard protocol, with the reason no enhancement is asked for
-	// Enhancements is what KeyboardFlags returns: what to put in
-	// View.KeyboardEnhancements.
-	Enhancements tea.KeyboardEnhancements
-	Accepted     int  // the flags the terminal last reported accepting
-	Releases     bool // ReleasesReported
+	// Request is the Kitty keyboard flags to ask for beyond
+	// disambiguation: 2, event types, only where the terminal reports them
+	// cleanly, else 0. A line-mode CLI pushes CSI > (1|Request) u, unless
+	// Kitty.Reason says the terminal would rather have none; a Bubble Tea
+	// program puts termcaptea.KeyboardEnhancements in its View, and tea
+	// always asks for disambiguation itself
+	// (docs/decisions/0005-MADR-terminal-capabilities-and-services.md A4).
+	Request  int
+	Accepted int  // the flags the terminal last reported accepting
+	Releases bool // ReleasesReported
 }
 
-// Keyboard is the keyboard view of c.
+// Keyboard is the keyboard view of c. A KeyboardRequest that was set is
+// its Request.
 func (c Caps) Keyboard() KeyboardCaps {
 	k := KeyboardCaps{Kitty: c.KittyKeyboard, Accepted: c.KeyboardFlags, Releases: c.ReleasesReported()}
 	reason := keyboardReason(c)
 	if reason == "" {
-		k.Enhancements.ReportEventTypes = true
+		k.Request = ansi.KittyReportEventTypes
 	} else if k.Kitty.Reason == "" {
 		k.Kitty.Reason = reason
 	}
+	if c.KeyboardRequest.given() {
+		k.Request = c.KeyboardRequest.Value
+	}
 	return k
 }
-
-// KeyboardFlags is what a program should put in View.KeyboardEnhancements:
-// event types only where the terminal reports them cleanly. Tea always
-// asks for disambiguation as well, which a program cannot turn off through
-// the View (docs/decisions/0005-MADR-terminal-capabilities-and-services.md
-// A4); Keyboard's reason says when the terminal would rather have none.
-func KeyboardFlags(c Caps) tea.KeyboardEnhancements { return c.Keyboard().Enhancements }
 
 // ReleasesReported reports whether the terminal accepted key-release
 // reports, so a binding may wait for a release.
@@ -83,8 +84,12 @@ var linkBrands = []Brand{
 	BrandCursor, BrandWindsurf, BrandJetBrains,
 }
 
-// Links is the hyperlink view of c.
+// Links is the hyperlink view of c. A LinksSupport that was set is its
+// OSC8.
 func (c Caps) Links() LinkCaps {
+	if c.LinksSupport.given() {
+		return LinkCaps{OSC8: c.LinksSupport}
+	}
 	var f Fact[Support]
 	brand := c.Brand.Value
 	switch {
@@ -126,7 +131,8 @@ type NotifyCaps struct {
 
 // Notifications is the notification view of c: OSC 9 on iTerm2, WezTerm
 // and Warp, OSC 777 on Ghostty, VTE and foot, neither on others or inside
-// Zellij.
+// Zellij. A NotifyOSC9Support or NotifyOSC777Support that was set is its
+// OSC9 or OSC777.
 func (c Caps) Notifications() NotifyCaps {
 	n := NotifyCaps{OSC99: c.DesktopNotify, Focus: c.FocusEvents}
 	brand := c.Brand.Value
@@ -140,6 +146,12 @@ func (c Caps) Notifications() NotifyCaps {
 	default:
 		n.OSC777.Set(supportIf(slices.Contains([]Brand{BrandGhostty, BrandVTE, BrandFoot, BrandTerminator}, brand)), Heuristic)
 		n.OSC9.Set(supportIf(slices.Contains([]Brand{BrandITerm2, BrandWezTerm, BrandWarp}, brand)), Heuristic)
+	}
+	if c.NotifyOSC9Support.given() {
+		n.OSC9 = c.NotifyOSC9Support
+	}
+	if c.NotifyOSC777Support.given() {
+		n.OSC777 = c.NotifyOSC777Support
 	}
 	return n
 }

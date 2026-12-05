@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-10-07
+date: 2026-11-01
 decision-makers: owner
 consulted: 0003-REPORT-agent-tui-ecosystem-research.md (§3 agent TUIs, §5 terminal standards); crush, codex, gemini-cli, goose and aider source; Charm v2 APIs (bubbletea v2.0.10, lipgloss v2.0.6, bubbles v2.2.1, x/ansi v0.11.8); charm.land/glamour/v2 v2.0.1; for amendment A2, 0010-REPORT-nested-modules-and-adapter-sources.md (§2, §9, §10)
 informed: pi-go
@@ -394,6 +394,13 @@ func (b *Buffer) Close() error                // end of stream; Pull then calls 
   (`[x]: url`), or a footnote definition (`[^x]:`), can change how earlier
   text renders. When a committed segment holds one, every cached segment is
   dropped and rendered again once. That is still a function of the content.
+  *Amended 2026-11-03, by
+  [0009-PLAN-streaming-content-engine.md](0009-PLAN-streaming-content-engine.md)
+  D16:* a `Renderer` renders the segment it is given, so a segment
+  rendered again alone cannot see a definition in another. Each
+  segment's render input carries the definitions committed so far,
+  after a blank line, which a Markdown renderer renders as nothing; and
+  `Plain`, which is not one, prints no definition line.
 * **`Finish` makes the frame exact.** After `Finish`, `Render(width)` is
   `Renderer.Render(Source(), width)`, byte for byte, rendered once and
   cached.
@@ -463,6 +470,18 @@ func (p *PasteBurst) Key(k tea.KeyPressMsg, now time.Time) BurstAction
 func (p *PasteBurst) Tick(now time.Time) (flush string, ok bool)
 ```
 
+*Amended 2026-11-02, by
+[0009-PLAN-streaming-content-engine.md](0009-PLAN-streaming-content-engine.md)
+D10, D10a and D12:* A6 item 8 makes `inputfilter` a core, and the PLAN's
+Step 4 gives its API: the pure `Wheel` over `Scroll`, `Throttle` and
+`PasteBurst` over `termkey.Input`, with `Key` giving a `BurstAction`
+(`Pass`, `Hold`, `Release`) and `Due` its deadline; `Flusher`, the driver
+over the three, whose `Flushes` says only that a flush fell due, taken by
+the caller's `Flush` on its own goroutine, so that a key typed after a
+burst never overtakes it; and the options, `inputfilter`'s, which
+`inputfilter/inputfiltertea`'s `NewFilter` takes. `WithWheelProfile` is
+A1's, built by the PLAN's Step A1.3.
+
 * **Wheel.** Notches are summed, and a change of direction resets the sum,
   as crush does. The first notch passes at once, and later ones at most one
   per interval, carrying the sum.
@@ -476,6 +495,12 @@ func (p *PasteBurst) Tick(now time.Time) (flush string, ok bool)
   * `PasteBurst` uses codex's rules: 3 characters, 8 ms apart at most,
     flushed after 8 ms idle (60 ms on Windows), with Enter inside a burst
     as a newline;
+    *annotated 2026-11-02, by the PLAN's D11:* codex at `4b4a5cf` starts a
+    burst at the second fast character, holding the first
+    (`paste_burst.rs:233-242`), and needs 3 only to take back typed text,
+    which a filter cannot; it also reads an Enter as a newline for 120 ms
+    after a burst (lines 160, 347-351). `PasteBurst` keeps 3, holding the
+    characters before it, and leaves the window out;
   * a burst is delivered as `tea.PasteMsg`, so every pane that handles
     bracketed paste handles it with no change;
   * the first `tea.PasteStartMsg` turns detection off for good, because
@@ -720,6 +745,12 @@ removes anything from it.
     `TickCmd(None)` returns nil, so an idle program wakes for nothing. A
     view that paints an animation reports which animations it painted, and
     a tick redraws only when one of those changes on that tick.
+    *Added 2026-11-02, by
+    [0009-PLAN-streaming-content-engine.md](0009-PLAN-streaming-content-engine.md)
+    D7:* a tick's message is `frame.TickMsg{At, Demand}`, and the
+    message of a `Coalescer`'s deadline `frame.FlushMsg{At}`, on which a
+    program calls `Flush`; both are `frame`'s, and `frame/frametea`'s
+    `TickCmd` and `CoalesceCmd` return them.
   * **`Writer`** wraps the output the caller passes to `tea.WithOutput`
     (report §8.17). It keeps `queued` and `written` counters and allows one
     frame in flight, so draws during a stalled terminal collapse into one.
@@ -791,6 +822,19 @@ removes anything from it.
     omitted-bytes marker. Truncation counts wrapped rows and reports the
     omitted count in logical lines, so the count does not change with
     width.
+  * *Specified 2026-11-03, by
+    [0009-PLAN-streaming-content-engine.md](0009-PLAN-streaming-content-engine.md)
+    D19:* the PLAN's Step A1.4 gives the API: a `Renderer` reports its
+    side-tables as a `ViewRenderer`, `Plain` one; a link's ID is its
+    source offset; the theme's revision reaches a `Doc` as a number,
+    `Doc.SetRevision`, so that `stream` still imports no `theme`;
+    `FitTable` takes `TableOptions`, its border a `glyph.Border` or the
+    Markdown form, and ~~the `Printer` and~~ `Plain` ~~fit their tables~~
+    fits its tables with it (*D20:* the `Printer`'s stay unwrapped, as
+    [0023-MADR-line-mode-components.md](0023-MADR-line-mode-components.md)
+    decided); `Bounded` keeps its head and tail in lines, its floor
+    `safetext.StatusLine`, its omitted line `stream`'s first message,
+    `MsgOmitted`.
 * **§6, `inputfilter` becomes a chain of stages.**
   * **Fragment reassembly.** SGR mouse and focus reports split across reads
     are rejoined (report §8.5).
@@ -821,6 +865,20 @@ removes anything from it.
     iTerm2, WezTerm and the
     xterm.js family, 3 for Apple Terminal, kitty, Ghostty and Alacritty,
     and 1 under tmux, screen and zellij (report §8.5).
+  * *Amended 2026-11-02, by
+    [0009-PLAN-streaming-content-engine.md](0009-PLAN-streaming-content-engine.md)
+    Step A1.3's measurement, D13 and D14:* Bubble Tea `v2.0.10` joins a
+    report split within its 50 ms escape timeout and no further, decodes
+    X10 by the byte, so ConPTY's re-encoding from column 96 misplaces a
+    click and types its row, and keeps a paste's CR and CRLF; it does none
+    of these stages. Reassembly begins only from an unknown head of three
+    bytes or more, so that a bare Esc never waits: a report split after
+    one or two bytes, and any focus report, is not rejoined. The stages'
+    API is the PLAN's Step A1.3: `Report`, `ParseReport`, the
+    `Reassembler` with a `ReplyMatcher`, `Typeahead`, `NormalizePaste`,
+    `PastedPath`, grok's PowerShell rules as `PasteBurstConfig` fields,
+    and the `Flusher`'s `Capture`, `Replay` and `Quarantine`; and Step
+    4's `BurstAction` is `Action`, every stage's.
 
 **What does not change.**
 
@@ -1024,7 +1082,7 @@ with a type the library exports or another record plans
 | `frame.Plan` | `frame.Release` | `layout.Plan` |
 | `Plan.Mode` | `Release.Gear` | `command.Mode` |
 | `frame.New` | `frame.NewScheduler` | `New` builds only the type named after its package |
-| `frame.Msg` | `frame.FrameMsg` | a message type is named for what it carries |
+| `frame.Msg` | ~~`frame.FrameMsg`~~ `frame.DueMsg` (*2026-11-02, [0009-PLAN-streaming-content-engine.md](0009-PLAN-streaming-content-engine.md) D6: `FrameMsg` stutters, which revive's `exported` rule refuses; where this record says `FrameMsg`, read `DueMsg`*) | a message type is named for what it carries |
 | `inputfilter.New` | `inputfilter.NewFilter` | as `frame.New` |
 | `stream.New` | `stream.NewDoc` | as `frame.New` |
 | `stream.Pane` | `stream.DocPane` | `layout.Pane` and `workspace.Pane` |
@@ -1043,6 +1101,502 @@ with a type the library exports or another record plans
 
 [0009-PLAN-streaming-content-engine.md](0009-PLAN-streaming-content-engine.md)
 takes these names when it is next amended, before it runs.
+
+### A5 (2026-10-28): `stream` becomes a Charm-free core
+
+*Status: accepted (2026-10-28),* as
+[0023-MADR-line-mode-components.md](0023-MADR-line-mode-components.md)
+D7, which the owner accepted, decides, with its A6 item 2:
+
+1. **`stream` is a core** (0020-MADR D1, D11): `Doc`, `Renderer`,
+   `RendererFunc`, `Plain` and the block scanner import `safetext`,
+   `internal/enum`, `internal/sanitize` and `x/ansi` alone. What names
+   Bubble Tea or `frame`, `Buffer`, `Doc.Pull` and `Pane`, moves to
+   `stream/streamtea`, by 0020-MADR D2's split rule. §1's table, §4's
+   `Doc.Pull` and §5's `Pane` read so. Nothing of `stream` is shipped, so
+   nothing breaks.
+2. **One block scanner, two consumers.** §4's cut scanner is also the
+   line mode's: 0023's `stream.Printer`, line-stable and append-only,
+   built first (0023-PLAN Step 5), and `Doc`, block-stable, re-rendered by
+   a `Renderer`. The scanner is unexported until `Doc` is built on it,
+   when this record's PLAN exports it as `Scanner` (0023-MADR A6 item 2).
+3. **`stream` gains `Printer`, `Markup` and `Style`,** 0023-MADR D7's,
+   beside `Doc`.
+
+### A6 (2026-11-01): what is built since, the facts re-read, and four questions answered
+
+*Status: accepted (2026-11-01),* every question answered with its
+recommendation, as A1 was accepted. Proposed the same day, after the
+owner asked to "assess the 0009
+madr and plan pair. evaluate the current state of the codebase and
+environment. ensure the madr and plan are still accurate, grounded in
+facts, and comprehensive." The decision, option A, stands. This amendment
+records what other records have built of it, corrects the facts that have
+moved, applies the conventions written after it, and answers A3's Q9
+and three questions of its own. Every fact below was re-read at `114bee8` on 2026-11-01.
+
+1. **Built since, by other records.**
+
+   | Of this record | Built by | Released |
+   | :--- | :--- | :--- |
+   | §2 `safetext`, with A1's `Command()` and `StatusLine()`, the fields `Escape`, `KeepSGR` and `LinkSchemes`, and A4's names; `glyph.Set.Control` | [0020-MADR-charm-free-cores-glyphs-and-safetext.md](0020-MADR-charm-free-cores-glyphs-and-safetext.md) D9, which also added `IsClean` and makes `internal/sanitize` wrap it | `v1.13.0` |
+   | A5's split: `stream` a Charm-free core, in `TestCoresAreCharmFree` | [0023-MADR-line-mode-components.md](0023-MADR-line-mode-components.md) D7 | `v2.6.0` |
+   | `stream`'s `Printer`, `Markup` and `Style`, beside §4 | 0023-MADR D7, A6 to A10 | `v2.6.0` to `v2.6.2` |
+   | Option D's scrollback, as a line mode: `inline`, `transcript` | 0023-MADR D3, D9, A14 | `v2.3.0` to `v2.9.0` |
+   | §2's "link service" of 0005 | `termsvc.Linker`, [0024-MADR-opt-in-and-opt-out-coverage.md](0024-MADR-opt-in-and-opt-out-coverage.md) A3 | `v2.8.0` |
+
+   **Not built:** `safetext.Interpret` (A1); `frame` and its A1 types;
+   `inputfilter` and its A1 stages; `stream`'s `Doc`, `Renderer`,
+   `RendererFunc`, `Plain`, `RenderView`, `Highlighter`, `FitTable` and
+   `Bounded`; `stream/streamtea`'s `Buffer`, `Doc.Pull` and `DocPane`
+   (A5); `stream/streamtest` (A2); `workspace`'s mouse extension point
+   (§6); and `stream/glamourmd` (A2).
+2. **The facts, re-read.**
+   * **Bubble Tea, at the tree's `v2.0.10`:** every line §Context cites
+     holds: `tea.go:888` renders after each message; `:764-768` applies the
+     filter; `:606` makes the unbuffered `msgs` channel `Send`
+     (`:1192-1197`) writes to; `renderer.go:13-14` is 60 and 120 fps;
+     `mouse.go:113` is `MouseWheelMsg`, a `Mouse` with no magnitude.
+     `v2.1.0` and `v2.1.1` have been released since. `v2.1.1` keeps each of
+     these (`options.go:140` `WithFilter`, `:149` `WithFPS`, `renderer.go:13-14`,
+     `tea.go:620` the channel), and coalesces no wheel or motion event. The
+     tree is not moved to it here.
+   * **`x/ansi`:** the tree's `v0.11.8`; `v0.11.9` is released.
+   * **glamour:** `charm.land/glamour/v2` `v2.0.1` is still the newest
+     release; the proxy lists `v2.0.0` and `v2.0.1`.
+   * **`local`** has moved again: `workspace/render.go:538-556`, after A3
+     item 1's `:460-478`. It still translates the four `tea` mouse types
+     and drops every other `tea.MouseMsg`, so §6's extension point is still
+     needed.
+   * **The theme's revision** (Q9): `theme.Theme` has none. The workspace's
+     unexported `themeGen` (`workspace/workspace.go:173`) is raised by
+     `SetTheme` (`:472`) and keys its view cache (`render.go:152`).
+   * **The wheel profiles' inputs** exist: `termcap.Caps.Mux`
+     (`termcap/caps.go:25`) and `Caps.Brand` (`:48`).
+   * **Split input is partly joined already.** ultraviolet's
+     `TerminalReader`, which Bubble Tea v2 reads through, holds an
+     incomplete sequence until its `EscTimeout`, 50 ms by default
+     (`terminal_reader.go:27`, `:143-180`), and assembles a bracketed
+     paste's text (`:288-310`). A1's fragment reassembly matters only for a
+     report split by more than that; the X10 repair still stands, since
+     X10 is decoded as it comes (`decoder.go:499-503`, `:1631`). Step A1.3
+     measures both before it builds them.
+   * **The repository's tools,** since this record: the toolchain floor is
+     Go 1.27.2 ([0016-MADR-go-1-27-2-for-go-2026-6604.md](0016-MADR-go-1-27-2-for-go-2026-6604.md));
+     the scripts are Python, `scripts/go-precheck.py` with a shell shim
+     ([0017-MADR-python-repository-scripts.md](0017-MADR-python-repository-scripts.md));
+     a step is checked with `python3 -m tools.verify`
+     ([0018-MADR-python-verification-tools.md](0018-MADR-python-verification-tools.md));
+     `make fuzz` finds every fuzz target itself; and `go.work` lists `.`
+     alone, until the adapter joins it.
+3. **A name collides.** A1's `safetext.Row`, what `Interpret` returns, is
+   `ask.Row`'s name, exported since `v2.3.0` (0023). `python3 -m
+   tools.verify names` over this record's 37 planned type names, with A4's,
+   A5's and A6's, reports "names: safetext.Row: also in ask" and no other; the
+   conformance test would fail on it. Q11 asks for the name.
+4. **The API conventions written since apply** (AGENTS.md, "API
+   conventions"; [0014-MADR-native-integration-api.md](0014-MADR-native-integration-api.md) W0), as they apply to every
+   exported name:
+   * **Hooks** (rule 7): `frame.Pacer` gains `PacerFunc`, as A4 gave
+     `Highlighter` its `HighlighterFunc`; `Renderer` has `RendererFunc`.
+   * **Options** (rule 4): a `Without…` option turns a default off, so
+     §4's `WithInlineHoldback(bool)` and `WithPartialLine(bool)` are
+     `WithoutInlineHoldback()` and `WithoutPartialLine()`; §5's
+     `WithFollow(bool)` is `WithoutFollow()`; §6's `WithWheel(bool)` and
+     `WithMotion(bool)` are `WithoutWheelCoalescing()` and
+     `WithoutMotionThrottle()`; and §4's `WithPolicy` is `WithRules`, as
+     A4 renamed the type. Option types are opaque.
+   * **`stream` has one `Option`.** `Printer`'s `stream.Option`, with its
+     `WithRules` and `WithMethod`, is `Doc`'s too: its unexported method
+     set grows to apply to a `Doc`, and only the package makes one. `make
+     apicheck` confirms the change is compatible in the step that makes it.
+   * **Enums** (rule 5): `Gear`, `Demand` and `BurstAction` take their
+     tokens from `internal/enum`.
+   * **Defaults** (rule 12,
+     [0024-MADR-opt-in-and-opt-out-coverage.md](0024-MADR-opt-in-and-opt-out-coverage.md)
+     D1, D8): each default this record applies, with its control, is a row
+     of `docs/guides/defaults.md`, `planned` until built:
+     * `frame`: 60 fps (`WithFPS`); the adaptive gears' thresholds (each
+       an `AdaptiveOption`); `Adaptive` as the default pacer (Q2; a
+       program passes `Immediate`); the coalescer's maximum wait (Kilo's is 100 ms);
+       `Writer`'s stall time (grok's is 5 s);
+     * `inputfilter`: wheel coalescing and the motion throttle on, at
+       16 ms (`WithoutWheelCoalescing`, `WithoutMotionThrottle`,
+       `WithInterval`); paste bursts off (`WithPasteBurst`), with codex's
+       gaps; typeahead off; the events a notch (`WithWheelProfile`);
+     * `stream`: `RelaxAfter` 2 KiB; inline holdback and the partial line
+       on; `safetext.Text`, never less; `Plain`'s width method; the
+       highlighter's limits; `Bounded`'s limits;
+     * `safetext.Interpret`: its 50,000 rows and 8,192 columns;
+     * `stream/streamtea`: following the tail on (`WithoutFollow`); the
+       pane's keys (`PaneKeys`);
+     * `stream/glamourmd`: four cached renderers; emoji (`WithEmoji`).
+   * **Text a user is shown** comes from the program's catalogue
+     ([0024-MADR](0024-MADR-opt-in-and-opt-out-coverage.md) D9, `msgcat`):
+     `Bounded`'s omitted-lines marker, and any text `DocPane` draws, have
+     message IDs and English defaults, and a `WithCatalog`.
+   * **The environment** (rule 9): `inputfilter`'s Windows timing is read
+     from a `WithGOOS` option, as `termcap`'s is, defaulting to the
+     platform the program was built for.
+5. **The block scanner, as built, is classifiers.** `stream/scan.go` holds
+   line classifiers (`fenceRun`, `closesFence`, `htmlStart`, `htmlEnds`,
+   `definition`, `container` and others); the state §4 keeps, the open
+   fence, the HTML block, the table, the paragraph and its lazy
+   continuation, is the `Printer`'s own fields. Exporting `Scanner`
+   (0023-MADR A6 item 2) moves that state into it, and builds the `Printer`
+   on it, every `Printer` test, golden and fuzz target unchanged.
+6. **Logic is not written twice.** `Plain` wraps with `stream`'s
+   `wrapProse`, which the `Printer` wraps with, and A1's `FitTable` starts
+   from its `layoutTable`, adding the fallbacks A1 names.
+7. **Owner questions.** *Q9, A3's, is asked again here,* with its options
+   re-read: `theme.Theme` cannot be compared, since it holds
+   `theme.Styles` ("invalid operation: theme.Theme{} == theme.Theme{}
+   (struct containing theme.Styles cannot be compared)", compiled in a
+   scratch module against the tree), so A3's option C, a theme compared
+   with the last, would need a deep comparison, and is replaced below.
+
+   * **Q9. What keys a cache to a theme.** Recommended: `theme.New`
+     stamps each theme it builds with an unexported identity, read by a
+     method such as `Theme.ID() uint64`; a changed theme is always a new
+     ID, and a rebuilt equal theme costs one render more. It works with or
+     without a workspace, and `stream`'s core never sees `theme`.
+     Alternatives: the workspace exports its `themeGen` and gives it to
+     panes, which a pane outside a workspace lacks; or `theme` gains a
+     fingerprint of its comparable parts, the costliest, which grows with
+     `Theme`.
+
+   * **Q10. `frame` and `inputfilter`: Bubble Tea packages, or cores with
+     adapters?** §1 makes each a Bubble Tea package. 0020-MADR D2's split
+     rule, which 0023 applied to `stream`, would make each a Charm-free core
+     with a `<pkg>tea` adapter: the pacer, the queue, the gears, the
+     coalescer and `Demand` in `frame`, with the scheduler's `tea.Cmd`, the
+     frame message's delivery, `TickCmd` and `Upgrader`'s command in
+     `frame/frametea`; the paste-burst machine over `termkey.Input` and the
+     wheel sum in `inputfilter`, with the `tea.WithFilter` function and
+     `CoalescedWheelMsg` in `inputfilter/inputfiltertea`.
+     * **Recommended: cores with adapters.** A line-mode host paces a
+       streamed reply and detects a paste on a terminal without bracketed
+       paste with no Bubble Tea, as `lineedit` and `transcript` work; it is
+       the library's direction since 0020; and the adapters call the cores,
+       so nothing is written twice. Bad, because there are two more
+       packages.
+     * **As accepted:** two Bubble Tea packages. Fewer packages; a line-mode
+       host writes its own pacing and paste detection.
+   * **Q11. The name of `Interpret`'s row** (item 3). Recommended:
+     `safetext.InterpretRow`, beside `InterpretOptions`. Alternative:
+     `safetext.StyledRow`.
+   * **Q12. The order of what is left.** Recommended: `Interpret` with
+     Q11's name; `frame`; `inputfilter` and the workspace's extension
+     point; `stream`'s `Scanner` and `Doc`, with `streamtest`;
+     `stream/streamtea`; A1's `stream` additions; the guide and the root
+     release; then the adapter. Alternative: `stream`'s `Doc` and
+     `DocPane` first, the TUI's pane being pi-go's need, with `frame` and
+     `inputfilter` after.
+8. **Answered 2026-11-01** (picked from options): Q9 "theme.New stamps an
+   ID (Recommended)"; Q10 "Both cores + adapters (Recommended)"; Q11
+   "safetext.InterpretRow (Recommended)"; Q12 "Foundations first
+   (Recommended)". So:
+   * **`frame` and `inputfilter` are cores,** each with its `<pkg>tea`
+     adapter, by 0020-MADR D2's rule: a declaration whose signature,
+     fields or methods name a Charm type moves to the adapter, and every
+     effect gets a core form the adapter wraps. ~~The cores take time in
+     and give a deadline out, with no clock and no goroutine, as the line
+     mode's engines do (0023-MADR D2): the scheduler's timer and
+     `Upgrader`'s jobs are `frame/frametea`'s.~~ Each core joins
+     `TestCoresAreCharmFree` in the step that builds it. §1's import
+     table reads so.
+   * ***Corrected 2026-11-01,*** the owner's "yes, correct the records to
+     reflect the optimizations", after the agent set out the trade-off.
+     The struck sentence was the agent's, not Q10's answer: the option
+     chosen moved only the scheduler's `tea.Cmd`, the frame message's
+     delivery, `TickCmd` and `Upgrader`'s command to the adapter.
+     0020-MADR D1's boundary is a package's imports, and a core may start a
+     goroutine. Each core has two layers, the second built on the first:
+     * **Pure,** time in and a decision or deadline out, for a host that
+       drives its own deadline loop, as `lineedit`'s and `transcript`'s
+       hosts do: `frame`'s deadline and frame-rate arithmetic, `Queue`,
+       `Pacer` and `PacerFunc`, `Adaptive`, `Immediate`, the gears, the
+       `Coalescer`'s batching and `Demand`; `inputfilter`'s paste-burst
+       machine over `termkey.Input`, the wheel sum and the motion throttle.
+     * **Driven,** with the standard library's timers and goroutines:
+       `frame`'s `Scheduler`, one `time.Timer` whose `Request` and
+       `RequestIn` are safe for concurrent use, due frames merged into a
+       channel of capacity one, and `Close`; beside it the `Coalescer`'s
+       maximum wait, `Writer`'s stall detection and `Upgrader`'s jobs; and
+       `inputfilter`'s driver, which emits its timed flushes, a wheel sum's
+       residual and a paste burst's idle end, on a channel. A line-mode
+       host selects on the channel beside its input; a stream's producers
+       request frames from their own goroutines.
+     * **The adapters convert, and hold no logic:** `frame/frametea` turns
+       the scheduler's channel into a `tea.Cmd`, delivers `FrameMsg`, and
+       holds `TickCmd` and `Upgrader`'s command;
+       `inputfilter/inputfiltertea` holds the `tea.WithFilter` function,
+       `CoalescedWheelMsg`, and `Attach`, which gives the driver's flushes
+       to the program's `Send`.
+     * **Guards:** no goroutine runs without work (§3); under
+       `testing/synctest`, which Go 1.27.2 has, no goroutine is left after
+       `Close`, and each driver's timing holds; a `FrameMsg` carries the
+       time it fired, `At`, which is the `now` the `Pacer` is given, so the
+       scheduler's clock and the host's agree; and each goroutine or timer
+       a driver starts for the program is a row of
+       `docs/guides/defaults.md`, its controls not building the driver and
+       `Close` (AGENTS.md, API convention 12).
+     * **Why:** producers on many goroutines, as a stream's network
+       readers are, need one merged frame, and a line-mode host gets the
+       scheduler, `Writer`'s stall detection and `Upgrader` with no Bubble
+       Tea; one implementation serves both; and `synctest` makes the timers
+       testable. The cost: a lifecycle to close, a mutex to keep race-free,
+       and a second pattern beside the deadline-out engines.
+   * **`Interpret` returns `[]InterpretRow`.**
+   * **The order** is Q12's recommendation, which the PLAN's revised order
+     follows.
+   * **`theme.Theme` gains `ID`,** stamped by `theme.New`, before the first
+     cache keyed by it; A1's and A2's "theme revision" is that ID. A3's Q9
+     is closed.
+9. **What does not change:** option A; the decision drivers; §2's grammar,
+   as built; §3's scheduler, queue and gears; §4's cut rules, costs and
+   stated differences; §6's filter; A1's additions but for Q11's name; A2's
+   nested module; A4's names; A5's split.
+10. **Versioning.** Each part is additive, released in a minor version of
+   the root, `v2.x`. The adapter requires a published root release, and is
+   tagged `stream/glamourmd/v0.1.0` after it (0010-MADR §3).
+
+### A7 (2026-11-01): `Interpret` and the narrow closure, the pane's keys and theme, and the facts the PLAN builds on
+
+*Status: accepted (2026-11-01),* Q13 answered with its recommendation
+(item 13). Proposed the same day, after the owner asked again to
+"analyze the codebase and environment, ensure the madr and plan are
+accurate, up-to-date, grounded in current facts and research", and that
+"the plan is actionable, detailed, and adherent to idiomatic go and best
+practices and standards". It reads A6 as committed (`6365db5`), and asks
+one question. Every fact was re-read on 2026-11-01.
+
+1. **`Interpret` cannot live in `safetext`.** A1 put it there (Q6), and
+   needs `x/ansi` to advance by cell width. `safetext` is a narrow core:
+   it may import the standard library, `glyph` and `internal/enum` alone
+   (AGENTS.md, "Dependencies";
+   [0021-MADR-termkey-closure-gate.md](0021-MADR-termkey-closure-gate.md)
+   A1), held by the depguard rule `safetextstd` (`.golangci.yml:165`) and
+   by `TestNarrowClosures`, whose list allows `safetext` "glyph" and
+   "internal/enum" only (`internal/conformance/charmfree_test.go:210`).
+   0020-MADR D9 left `Interpret` out of `safetext` for that reason. Q13
+   asks where it goes.
+2. **The pane's keys are the keymap's.** §5's `PaneKeys`, `WithKeys` and
+   `Keys() []key.Binding` predate
+   [0007-MADR-keymap-engine.md](0007-MADR-keymap-engine.md) and 0008-MADR
+   A3's keys as commands. Every pane built since binds its keys so:
+   `palette` exports its command IDs and its scope, `PickerScope`
+   ("kind:picker"), and `DefaultRules() []keymap.Default`, and the picker
+   runs its commands as a `workspace.CommandConsumer`
+   (`palette/keys.go`). So `DocPane`:
+   * exports its command IDs (`streamtea.ScrollUpID`, `ScrollDownID`,
+     `PageUpID`, `PageDownID`, `TopID`, `BottomID`) and its scope,
+     `DocPaneScope` ("kind:docpane"), which it names as a
+     `workspace.KeyContexter`;
+   * gives `DefaultRules() []keymap.Default`, for the program's one keymap
+     beside `workspace.DefaultRules()`: up, down, pgup, pgdown, home and
+     end, none of them ctrl+c;
+   * runs those commands itself, as a `workspace.CommandConsumer`.
+
+   §5's `PaneKeys` and `WithKeys`, and A6 item 4's "the pane's keys
+   (`PaneKeys`)", read so. A program rebinds or removes a key in its
+   keymap, which is the control.
+3. **The pane reads its workspace, as the panes built since do.**
+   `NewDocPane(w *workspace.Workspace, d *stream.Doc, o ...Option)`, and
+   at each draw it reads `w.Theme()` and `w.WidthMethod()`, as `palette`'s
+   picker (`palette/view.go:23`, `:45`) and `lineedittea`'s
+   `ComposerPane` (`lineedit/lineedittea/pane.go:47`) do. No message
+   carries the theme: the workspace has none, and `Theme()` is its
+   accessor. §5's "measures with the workspace's width method" holds,
+   through `WidthMethod()`.
+4. **`theme.Theme.ID`, A6's Q9, has two edges** the PLAN must hold:
+   * `Theme`'s fields are exported, so a program can change a copy after
+     `New`; the copy keeps its ID. `Theme`'s documentation says to build
+     a changed theme with `New`, and `ID`'s says what a copy keeps.
+   * A `Theme` built as a literal, not by `New`, has ID 0. A cache keyed
+     by a theme never reuses an entry under ID 0, so a hand-built theme
+     always draws right, at the cost of its cache.
+5. **glamour, re-read at `v2.0.1`** (`charm.land/glamour/v2`, MIT): every
+   fact A2 relies on holds. `WithWordWrap` (`glamour.go:173`) fixes a
+   renderer's width; `WithStyles` (`:146`) takes the `StyleConfig`;
+   `WithEmoji()` (`:208`) takes no argument, and `WithChromaFormatter`
+   (`:216`) a name; `WithEnvironmentConfig` (`:122`), `WithStylePath`
+   (`:129`) and `WithStylesFromJSONFile` (`:162`) are the options the
+   adapter never uses. `ansi/style.go` has `Document`'s `Margin *uint`
+   (`:72`), `CodeBlock`'s `Theme string` and `Chroma *Chroma` (`:78-79`),
+   and the table's `CenterSeparator`, `ColumnSeparator` and
+   `RowSeparator` (`:91-93`); `ansi/table.go:116` dereferences
+   `CenterSeparator` with no nil check; `ansi/codeblock.go:15` names the
+   chroma style "charm", which `:90` registers. Its `go.mod` states
+   `go 1.25.8` and requires lipgloss `v2.0.4`, `x/ansi` `v0.11.7`,
+   chroma `v2.14.0`, goldmark `v1.7.8` and an ultraviolet of 2025-12-05;
+   the adapter's module selects the root's newer lipgloss `v2.0.6`,
+   `x/ansi` `v0.11.8` and ultraviolet, so its tests run at those.
+6. **`Doc` shares `stream.Option`, compatibly.** `apidiff`, at the
+   `Makefile`'s pin, over a package whose opaque `Option` interface gains
+   a second unexported method, reports "Compatible changes: - Doc: added"
+   and nothing incompatible. A6 item 4's "`make apicheck` confirms" is so
+   confirmed; the step still runs it.
+7. **Go and the standards.** The toolchain on the development host is Go
+   1.27.3; the floor stays 1.27.2. `testing/synctest` (`Test`, `Wait`,
+   `Sleep`), `sync.WaitGroup.Go` and `iter` are in it, so the drivers of
+   A6 item 8 are tested in a bubble with fake time, and a goroutine is
+   started through a `WaitGroup` that `Close` waits on. `ansi.Method`'s
+   zero value is `ansi.WcWidth`, so an options struct with a `Method`
+   field measures as the terminal does by default. CommonMark 0.31.2, of
+   2024-01-28, is still the newest version of the specification
+   (<https://spec.commonmark.org/>), so §4's cut rules cite it unchanged.
+8. **Owner question.**
+   * **Q13. Where `Interpret` lives.**
+     * **Recommended: `stream`,** as `stream.Interpret`,
+       `stream.InterpretOptions` and `stream.InterpretRow` (Q11's name
+       kept). `stream` is a core that imports `x/ansi` already, and A1's
+       `Bounded`, which holds live tool output, is there too. Bad, because
+       `stream` was a Markdown package, and becomes the package for
+       streamed content of both kinds.
+     * **Widen `safetext`'s rule** to admit `x/ansi`, by amending 0021-MADR
+       A1, `safetextstd` and `TestNarrowClosures`. Keeps A1's place; every
+       program that cleans a string then links `x/ansi` and its four
+       modules, which the narrow rule exists to prevent.
+     * **A package of its own,** a core named for it, such as `termtext`,
+       allowed `x/ansi`. Keeps both packages to one job; one more package.
+9. **`Buffer` and `Doc.Pull` stay in `stream`.** A5 moved them to
+   `stream/streamtea` because they name `frame`, which §1 made a Bubble Tea
+   package. A6 item 8 makes `frame` a core, so they name no Charm type,
+   and 0020-MADR D2 keeps such a declaration in its core: `Buffer`,
+   `NewBuffer(*frame.Scheduler)` and `Doc.Pull(*Buffer, frame.Pacer,
+   time.Time)` are `stream`'s, which then imports `frame`, a core. A
+   line-mode host feeds a `Doc` from a network goroutine through them too.
+   `stream/streamtea` holds `DocPane` and its keys alone.
+   *Amended 2026-11-03, by
+   [0009-PLAN-streaming-content-engine.md](0009-PLAN-streaming-content-engine.md)
+   D17:* while lines stay queued, `Pull` asks `b`'s Scheduler for the
+   next frame, so that a host or a pane with no scheduler of its own
+   drains the queue a frame at a time; its result still reports it.
+10. **`Writer` never drops a write.** grok's drawer skips a frame while
+    the terminal is busy (0003-REPORT §8.17). A1's `Writer` is an
+    `io.Writer` under `tea.WithOutput`, and Bubble Tea v2's renderer
+    (`cursed_renderer.go:643`, ultraviolet's `TerminalRenderer`) writes
+    "the minimal necessary escape sequences to transition the terminal to
+    the new buffer state" (`terminal_renderer.go:111-117`), so a dropped
+    write would leave the screen wrong. While one write is in flight, `Writer` appends the writes after
+    it to one pending buffer, written whole when the first completes: many
+    draws become one write, and no byte is lost, as A1's test says. A
+    write's error is returned by the next `Write` and by `Close`.
+    *Amended 2026-11-02, by
+    [0009-PLAN-streaming-content-engine.md](0009-PLAN-streaming-content-engine.md)
+    D9:* an `io.Writer` under `tea.WithOutput` is not transparent. Bubble
+    Tea `v2.0.10` finds the terminal only as a `term.File`
+    (`tty_unix.go:30`, `tty_windows.go:36`), for the window size, the
+    resize listener, Windows' virtual-terminal mode and the colour
+    profile, and restores the terminal straight after its last flush
+    (`tty.go:33-49`). So `frame.Output` forwards `Fd` and `Read` to what
+    it wraps, and is a `term.File`; and a `Write` waits for its own bytes
+    up to `WithWriteWait` (100 ms), so that on a terminal that keeps up
+    Bubble Tea's last bytes land before the restore, and only a slower
+    write lets the program go on.
+11. **Defaults the research gives:** `Demand`'s `Slow` ticks every 83 ms
+    and `Fast` at the scheduler's frame rate (grok's `TickDemand`); the
+    `Coalescer`'s maximum wait is 100 ms (Kilo); `Writer` reports a stall
+    after 5 s (grok). Each is an option, and a row of the defaults guide.
+    *Corrected 2026-11-01, by
+    [0009-PLAN-streaming-content-engine.md](0009-PLAN-streaming-content-engine.md)
+    D1:* the two ticks are the fields of a value, `frame.Ticks`, whose
+    zero fields take the defaults, not options.
+12. **What does not change:** A6, as committed, but for items 2, 3 and 9's
+    readings of §5 and A5 above; option A; every other section.
+13. **Answered 2026-11-01** (picked from options): Q13 "stream
+    (Recommended)". `Interpret`, `InterpretOptions` and `InterpretRow` are
+    `stream`'s; A1's "§2, `safetext` gains … an interpreter" and its Q6
+    read so; `safetext` keeps its narrow rule.
+
+### A8 (2026-11-01): a plain streaming writer, `stream.Writer`
+
+*Status: accepted (2026-11-01),* Q14 answered with its recommendation
+(item 8). Proposed the same day, after the owner said "we need a plain
+streaming wrapper to enhance extensibility and flexibility", during
+[0009-PLAN-streaming-content-engine.md](0009-PLAN-streaming-content-engine.md)
+Step 1, and chose "An io.Writer around the stream (Recommended)" over one
+handle over the whole engine and a pipeline of stages.
+
+1. **The need.** `stream.Printer` gives strings: `Write(chunk) string`
+   and `Flush() string` (`stream/printer.go`). A program copies each to
+   its destination itself, and keeps the tail for the reply's end. Nothing
+   lets the standard library's composition reach the stream: `io.Copy`
+   from a reply's body, `io.MultiWriter` to a terminal and a log,
+   `bufio`, a pipe, or a CI job's output.
+2. **The decision: `stream.Writer`,** an `io.WriteCloser` and
+   `io.StringWriter` over a `Printer`:
+
+   ```go
+   func NewWriter(dst io.Writer, o ...Option) *Writer
+   func (w *Writer) Write(p []byte) (int, error)
+   func (w *Writer) WriteString(s string) (int, error)
+   func (w *Writer) Close() error
+   ```
+
+   * **Options** are `stream.Option`, passed to its `Printer`:
+     `WithMarkup`, `WithWidth`, `WithMethod`, `WithRules`,
+     `WithoutTableLayout`, and one more, `WithCRLF()`, which ends each line
+     with CR LF, for a terminal in raw mode written without an
+     `inline.Region`; the `Printer` honours it too. ~~With no option, the
+     output is the input cleaned by `safetext.Text`, unstyled and
+     unwrapped: plain.~~ *Corrected 2026-11-01, by
+     [0009-PLAN-streaming-content-engine.md](0009-PLAN-streaming-content-engine.md)
+     D4:* with no option, the `Writer` has the `Printer`'s defaults: the
+     input cleaned by `safetext.Text`, unstyled and unwrapped, a table laid
+     out in aligned columns; with `WithoutTableLayout` too, the cleaned
+     input byte for byte.
+   * **Each `Write`** gives its bytes to the `Printer`, and writes what is
+     now stable to `dst` in one `dst.Write`. The output is the same for any
+     split of the input, the `Printer`'s own property.
+   * **`Close`** writes what the `Printer` still holds, ending the reply,
+     and does not close `dst`, which is the program's, as `gzip.Writer`'s
+     `Close` leaves its writer open. A second `Close` returns nil; a
+     `Write` after it returns `ErrClosed`.
+   * **Errors are sticky:** once `dst` fails, every later `Write` and
+     `Close` returns that error, as `bufio.Writer`'s does. A `Write` whose
+     own `dst.Write` fails returns `len(p)`, since the `Printer` holds its
+     bytes, and the error.
+   * **Used on one goroutine,** as the `Printer` is; `io.Copy` uses one.
+   * **Over the `Printer` alone.** A `Doc` re-renders its tail, and an
+     append-only destination cannot take a line back, so the writer is the
+     line-stable form's. A program that draws a `Doc` draws it.
+3. **Extensibility, the standard library's way.** The destination is any
+   `io.Writer`, so a program tees, buffers, counts, compresses or
+   redirects the output with what Go already has; the styling is
+   `Markup`, which is data; the cleaning is `Rules`, never below the floor.
+   No new hook is added.
+4. **Q14. The type's name.** `stream.Writer` and A1's `frame.Writer`, both
+   exported, would be one name in two packages, which
+   `TestNoTypeNameMeansTwoThings` refuses unless `sharedNames` and the
+   glossary allow it, and the glossary's rule is that one name means one
+   thing. `python3 -m tools.verify names` finds `stream.Writer`,
+   `stream.LineWriter` and `frame.Output` free today, since `frame.Writer`
+   is reserved and not built.
+   * **Recommended: `stream.Writer`, and A1's `frame.Writer` becomes
+     `frame.Output`,** with `NewOutput`, `OutputOption` and
+     `OutputEvent`: what it wraps is a program's terminal output, given to
+     `tea.WithOutput`, and `stream.Writer` reads as Go's `bufio.Writer`
+     and `tabwriter.Writer` do.
+   * **`stream.LineWriter`,** keeping `frame.Writer` as A1 named it.
+   * **Both `Writer`,** each added to `sharedNames` and the glossary's
+     "Deliberate".
+5. **Defaults:** each line ends with LF (`stream.WithCRLF`); `Close`
+   leaves the destination open (decided here, the destination being the
+   program's).
+6. **Order.** It needs the `Printer` alone, which exists: a step of its
+   own, A8.1, after Step A1.1 and before Step 3.
+7. **Versioning.** An addition to `stream`, released with the root's
+   minor release of PLAN Step 8; `make apicheck` stays at 0 incompatible
+   changes.
+8. **Answered 2026-11-01** (picked from options): Q14 "stream.Writer;
+   frame's → Output (Recommended)". The writer is `stream.Writer`. A1's
+   `frame.Writer`, `NewWriter`, `WriterOption` and `WriterEvent`, and
+   A6's and A7's mentions of `Writer` (A6 items 4 and 8, A7 items 10 and
+   11), read `frame.Output`, `NewOutput`, `OutputOption` and
+   `OutputEvent`; neither is built, so nothing breaks. `python3 -m
+   tools.verify names` over the four: "names: 4 planned name(s), clean".
 
 ## More Information
 

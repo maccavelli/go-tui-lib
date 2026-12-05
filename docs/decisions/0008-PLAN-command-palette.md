@@ -1,6 +1,6 @@
 ---
-status: in-progress
-date: 2026-10-19
+status: complete
+date: 2026-10-25
 associated-madr: "0008-MADR-command-palette.md"
 ---
 # Implement the command palette and the fuzzy matcher
@@ -30,6 +30,28 @@ The steps are rewritten against the tree at `a0537d3`, after 0006 and
   each with the recommendation, and approved execution ("committed,
   proceed").
 
+**Note, 2026-10-23, for
+[0020-MADR-charm-free-cores-glyphs-and-safetext.md](0020-MADR-charm-free-cores-glyphs-and-safetext.md)
+Q7.** Steps 1 to 4 stand. Steps 5 to 9 wait until
+[0020-PLAN-charm-free-cores-glyphs-and-safetext.md](0020-PLAN-charm-free-cores-glyphs-and-safetext.md)
+is `complete`, and `palette` is then written against `commandtea` and
+`keymaptea`, the Bubble Tea forms of `command` and `keymap` that 0020
+moves out of the cores. `fuzzy` ships in `v0.13.0` by 0020-PLAN Step 6,
+so Step 9's release is the next minor release after `v0.14.0`, and its
+migration section names that version. Nothing else here changes until
+this PLAN is next amended, before Step 5.
+
+**Note, 2026-10-24, for 0020-MADR A4.** The release that carries Steps 1
+to 4 was tagged `v1.13.0`, in place of `v0.13.0`, and kept; there is no
+`v0.13.0`. Where this PLAN says `v0.13.0`, read `v1.13.0`. Step 9's
+release follows 0020's release 2, whose version 0020-MADR A4.1 decides.
+
+**Revision, 2026-10-25, for MADR amendment A5, accepted the same day with
+both recommendations ("committed, proceed with rcommendations").** Steps 1 to 4
+stand. Steps 5 to 9 take `v2.0.0`'s names and the release `v2.1.0`, A5.2's
+`Search` for A2's `Input`, and A5.3's cut in Step 6; each change is
+annotated where it falls. Step 5 is approved.
+
 ## Goal
 
 Ship `fuzzy` and `palette`, so that a program finds and runs any command,
@@ -38,8 +60,8 @@ file, pane, theme or other item from one overlay, and drives slash and
 keymap binds and that run in the order they were pressed.
 
 Done means every item under Verification holds, CI is green on the pushed
-tree, `v0.13.0` is tagged by the owner, and the consumer smoke test
-passes.
+tree, ~~`v0.13.0`~~ `v2.1.0` (A5.1) is tagged by the owner, and the
+consumer smoke test passes.
 
 ## Scope
 
@@ -73,7 +95,6 @@ on directly:
 | 6 | `palette/` (pane and keys) | `Picker`, overlay, rendering, `DefaultRules`, consumed commands, mouse, goldens |
 | 7 | `palette/` (providers and completion) | `FromRegistry`, `Recents`, `Static`, `Panes`, `Files`, `WithoutInput` |
 | 8 | `palette/` (arguments and recents) | argument stage from `command.Params`, `Frecency` |
-| 8a | `palette/frecency.go`, `frecency_test.go`, `picker.go`, `options.go`, `engine.go`, `engine_test.go`, `doc.go`, `example_test.go` (new); `fuzzy/index.go`, `fuzzy/example_test.go` (new) | *(2026-10-19, D10)* 0019-MADR D1.1: the examples, a zero `Frecency` ready to use, stated contracts, named errors, `WithLogger(*slog.Logger)` |
 | 9 | `README.md`, `docs/`, `docs/guides/command-palette.md` | documentation, release `v0.13.0`, close-out |
 
 No module is added. `fuzzy` uses the standard library and `x/ansi`.
@@ -289,8 +310,8 @@ and this repository's `workspace`, `command`, `when`, `keymap`, `theme`,
 ### Step 5: `palette`, the engine
 
 * MADR §4 with A2 and A3: `Provider` and its optional `Discoverer`,
-  `Starter`, `Stopper`, `Prefixed` and `Debouncer`; `Input` (`Text`,
-  `Matcher`, `WhenContext`); `Hit` (`ID`, `Text`, `Ranges`, `Score`,
+  `Starter`, `Stopper`, `Prefixed` and `Debouncer`; ~~`Input`~~ `Search`
+  (A5.2) (`Text`, `Matcher`, `WhenContext`); `Hit` (`ID`, `Text`, `Ranges`, `Score`,
   `Group`, `Help`, `Hint`, `Command`, `Danger`, `Disabled`, `Params`,
   `Run func(jsontext.Value) tea.Cmd`); `Availability`; `Grouping` through
   `internal/enum` and the conformance table; the generation counter, the
@@ -307,11 +328,8 @@ and this repository's `workspace`, `command`, `when`, `keymap`, `theme`,
     finish;
   * **leaks:** after a search is cancelled, and after the picker closes,
     `synctest.Test` returns, so no goroutine of the bubble is left
-    blocked; ~~the `goroutineleak` profile, taken at the bubble's end,
-    reports none;~~ *2026-10-18 (D2, MADR A5):* the profile cannot see a
-    goroutine in a bubble, so a test outside any bubble, on the real
-    clock, cancels a search and closes the picker, and the profile then
-    holds no goroutine of the palette;
+    blocked; the `goroutineleak` profile, taken at the bubble's end,
+    reports none;
   * availability follows `when` expressions against the context at open,
     a prefix restricts the query to its provider, and `?` lists the
     prefixes;
@@ -331,9 +349,25 @@ and this repository's `workspace`, `command`, `when`, `keymap`, `theme`,
 *2026-10-12 (D1, MADR A4 item 2):* `lipgloss.StyleRanges` cuts in grapheme
 width whatever the workspace measures with. Where the palette cuts a
 highlighted row is decided by an amendment of MADR A4 item 2 before this
-step starts, and this step is amended to match. *2026-10-18:* decided,
-option (a) (the owner, "option a, proceed"); the highlights bullet and
-the tests below are amended to match.
+step starts, and this step is amended to match. *2026-10-25, MADR A5.3,
+accepted:* the palette cuts it itself, piece by piece, with
+`internal/sanitize`'s `Truncate` in `w.WidthMethod()`, and renders each
+piece with its style; `lipgloss.StyleRanges` is not used. The step's
+tests gain: each highlight covers the cells `fuzzy.Cells` gives, under
+`WcWidth` and `GraphemeWidth`, on a row holding a ZWJ family before a
+match; and its mutations: the cut in grapheme width under `WcWidth`.
+
+*2026-10-25 (deviation D1, MADR A6, accepted):* the workspace told an
+overlay nothing when it closed it. This step's paths gain
+`workspace/overlay.go`, `workspace/workspace.go` and a workspace test:
+`workspace.OverlayClosedMsg`, delivered through an overlay's `Update`
+whenever the workspace removes it (`Pop`, `Close`, the `esc` binding, a
+replacing `Push`). The `Picker` ends its session on it. The step's tests
+gain: each of the four ways sends the message once, after `PaneBlurMsg`
+where the overlay had the keyboard, and its command runs; a picker closed
+mid-search, by `esc` and while covered by another overlay, leaves no
+goroutine and stops its used providers. Its mutations gain: a replacing
+`Push` sends no `OverlayClosedMsg`; the `Picker` ignores it.
 
 * MADR §7 with A3 items 1–4, 9, 11 and 12:
   * `NewPicker(w, opts...)`, `Register`, `Open(...OverlayOption)`
@@ -343,22 +377,18 @@ the tests below are amended to match.
     `CommandConsumer`, `EscConsumer` and `Cursorer`;
   * the `textinput.Model` held directly, with `Prompt` and the placeholder
     from `glyph` and the options;
-  * the results window, help line and count, ~~highlights with `fuzzy.Cells`
-    and `lipgloss.StyleRanges` in `w.WidthMethod()`,~~ *(2026-10-18, MADR
-    A4 item 2 (a):* highlights styled on the bytes of each `fuzzy.Range`,
-    after the row is truncated and its ranges clipped to the bytes the cut
-    kept; no `fuzzy.Cells` or `lipgloss.StyleRanges`*)*, the selected-row
+  * the results window, help line and count, highlights with `fuzzy.Cells`
+    and ~~`lipgloss.StyleRanges`~~ the repository's cutter (A5.3) in
+    `w.WidthMethod()`, the selected-row
     marker, danger badges, `Disabled` rows, truncation with `Ellipsis`
-    through `internal/sanitize`'s `Truncate` in `w.WidthMethod()`;
+    through `internal/sanitize`'s `Truncate`;
   * `sanitize.Line` on every hit's text fields and provider names;
   * hints from `w.Bindings().Shortcut` for drawn rows with a `Command` and
     no `Hint`;
   * `DefaultRules()`, the navigation commands consumed, and
     `OpenCommand`;
-  * accept: `Hit.Run(args)` on the loop, ~~the recents record,~~ and
+  * accept: `Hit.Run(args)` on the loop, the recents record, and
     `workspace.Close`; a disabled hit shows its reason and does not run;
-    *(2026-10-18, D4: the recents record moves to Step 8, with
-    `Frecency`; until Step 8's argument stage, `Run` is called with nil)*;
   * the mouse: the wheel scrolls, a click runs a row.
 * **Tests, through a real `workspace.Workspace` with
   `workspace.DefaultRules()` and `palette.DefaultRules()`:**
@@ -379,10 +409,6 @@ the tests below are amended to match.
     visible text;
   * the hint is the key from the path at open, and follows `SetBindings`;
   * only visible rows are matched for ranges;
-  * *(2026-10-18, MADR A4 item 2 (a))* under `WcWidth` and under
-    `GraphemeWidth`, a row with a ZWJ family before the match draws the
-    match, and only the match, highlighted; a match in the truncated part
-    of a row is not highlighted;
   * the cursor is the input's, offset into the overlay;
   * the wheel scrolls, and a click runs the row under it.
 * **Golden frames** across the matrix {colour, no colour} × {UTF-8,
@@ -405,11 +431,12 @@ the tests below are amended to match.
   * `FromRegistry(reg)`: `Available(ctx, command.SurfacePalette)`; matches
     the title, `Category: Title`, the slash name and the aliases, keeping
     the best; sets `Command`, `Danger` and `Params`; its `Run` calls
-    `Dispatch` with `Origin: command.OriginPalette`;
-  * ~~`Recents`,~~ `Static` with `Item`, `Panes(w)`; *(2026-10-18:
-    `Recents` moves to Step 8 with `Frecency` (D6); `Panes(w)` is an
-    `Opener`, the capability MADR A8 adds, which the engine calls on the
-    loop when the palette opens (D7))*;
+    ~~`Dispatch`~~ `commandtea.Dispatch(ctx, reg, req)` (A5.1) with
+    `Origin: command.OriginPalette`;
+  * ~~`Recents`,~~ `Static` with `Item`, `Panes(w)`; *2026-10-25
+    (Step 7 deviation D1, the owner's choice "Move Recents to Step 8
+    (Recommended)"):* `Recents(f *Frecency, inner Provider)` takes Step
+    8's `Frecency`, so it moves to Step 8 with its tests;
   * `Files(walk, opts...)` with `FileOption` (`WithIndexAbove`,
     `WithMaxFiles`), `Walker`, `WalkerFunc`, `FSWalker`, `PathFilter`,
     `PathFilterFunc`;
@@ -421,19 +448,18 @@ the tests below are amended to match.
     carries `Danger` and `Params`;
   * running a command hit sends a `ResultMsg` whose request has
     `OriginPalette`; a `Prompt` command's `PromptMsg` reaches the program;
-    ~~a `Destructive` command goes through the registry's gate;~~
-    *(2026-10-18, D8)* a `Destructive` command runs under the registry's
-    policy: through `Dispatch`, its `ResultMsg` with `OriginPalette` and
-    the registry's auditor recording it, and, as 0006's policy decides for
-    the palette, without asking the gate;
+    a `Destructive` command goes through the registry's gate; *2026-10-25
+    (Step 7 deviation D2, the owner's choice "Test the registry decides
+    (Recommended)"):* the registry's policy asks its gate before a
+    destructive command only from the agent or the command line
+    (`command/gate.go:78-89`, 0006-MADR A4), so the test shows the
+    registry deciding: the hit reaches `Dispatch` with `OriginPalette`
+    and runs unasked, while the same command requested by the agent is put
+    to the gate;
   * `Files` over an `fstest.MapFS` uses the index above its threshold and
     a full scan below it, honours `PathFilter`, ranks by crush's tiers,
     and stops at `WithMaxFiles` with its row;
   * `Panes` focuses the chosen pane and shows a hidden one;
-  * *(2026-10-18, D7)* an `Opener`'s `Open` runs on the loop, once per
-    opening, with the opening's when context, before its first search;
-    `Panes` lists what it recorded there, and a pane added after the
-    opening appears at the next;
   * completion mode is non-modal: other keys reach the focused editor
     pane; `down` and `tab` in `overlay:completion` move and accept;
     accepting sends `SelectedMsg` and closes the overlay; the editor's
@@ -443,26 +469,17 @@ the tests below are amended to match.
   * `FromRegistry` dispatches with `OriginKey`;
   * `FSWalker` ignores `PathFilter`;
   * completion mode is modal;
-  * `WithMaxFiles` is ignored;
-  * *(2026-10-18, D7)* the engine does not call `Open`;
-  * *(2026-10-18, D8)* `FromRegistry` runs the handler itself, not
-    through `Dispatch`.
+  * `WithMaxFiles` is ignored.
 
 ### Step 8: arguments and recents
 
 * MADR §6 with A3 items 5, 7 and 10: the argument stage from
   `command.Params`; `Frecency`, `NewFrecency`, `FrecencyOption`
   (`WithHalfLife`, `WithMaxEntries`), `Record`, `Score`, `WriteTo`,
-  `ReadFrom`, and `ErrRecentsVersion`.
-* *(2026-10-18, D4, moved here from Step 6)* `WithRecents(*Frecency)`,
-  and the `Picker` recording an accepted hit's ID in it; a test that
-  accepting a hit records its ID, and that a hit not accepted is not
-  recorded; the mutation "accept does not record".
-* *(2026-10-18, D6, moved here from Step 7)* `Recents(f *Frecency, inner
-  Provider)`: for an empty query, the recently and frequently used hits
-  first; for a typed one, a boost. Tests: an empty query lists by
-  frecency; a typed query's recent hit wins a near-tie and not a clearly
-  better match. Mutation: the boost is unbounded.
+  `ReadFrom`, and `ErrRecentsVersion`. *2026-10-25 (Step 7 deviation
+  D1):* and `Recents(f *Frecency, inner Provider)` (MADR §5), moved here
+  from Step 7, with `WithRecents`; its tests: an empty query lists the
+  recent hits first, and a typed one boosts them within their grade.
 * **Tests:**
   * a command with string, integer, boolean and enum parameters is
     prompted in order; `Required` and `Default` hold; a bad integer, and
@@ -471,9 +488,8 @@ the tests below are amended to match.
   * a `Hidden` parameter is skipped; a `Secret` one is drawn with the
     `Mask` glyph, and its value appears in no golden, log line or
     recents entry;
-  * an `array` or `object` parameter~~, and a `Params` error,~~ falls
-    through to `SelectedMsg` with no arguments, and nothing runs
-    *(2026-10-18, D9: a `Params` error cannot reach the picker; MADR A9)*;
+  * an `array` or `object` parameter, and a `Params` error, fall through to
+    `SelectedMsg` with no arguments, and nothing runs;
   * frecency decays with the half-life under `synctest`'s clock;
     `WithMaxEntries` evicts the lowest; recents boost but do not overturn
     a better grade;
@@ -487,35 +503,7 @@ the tests below are amended to match.
   * `Required` is not enforced;
   * an unknown version is accepted;
   * the 1 MiB limit is removed;
-  * a secret value is drawn unmasked;
-  * *(2026-10-18, D9)* an `object` parameter is prompted for instead of
-    falling through.
-
-### Step 8a: the library practices in `palette` and `fuzzy`
-
-*(2026-10-19, D10.)* The `palette` and `fuzzy` items of
-[0019-MADR-go-library-api-practices.md](0019-MADR-go-library-api-practices.md)
-D1.1, built before Step 9 so that `v0.13.0` ships them, and before
-[0019-PLAN-go-library-api-practices.md](0019-PLAN-go-library-api-practices.md)
-Step 7, whose conformance checks need them. That PLAN's Step 2 holds the
-exact edits, the two example files, the test, the mutations and the
-commands, and this step runs it; the record is written here.
-
-* **MADR A10:** `WithLogger(l *slog.Logger)`; a nil `l` logs nothing.
-* **0019-MADR D2:** `ExamplePicker` (`palette/example_test.go`) and
-  `ExampleMatcher_Rank` (`fuzzy/example_test.go`), moved from Step 9, each
-  run with an `// Output:` comment.
-* **0019-MADR D3, D4:** a zero `Frecency` is ready to use, and its doc
-  says so; `Picker` says its zero value is not usable and that it is not
-  safe for concurrent use.
-* **0019-MADR D5:** `Frecency.WriteTo` names its errors; `NewIndex` and
-  `Index.Update` their panic beyond `math.MaxInt32` candidates.
-* **0019-MADR D10:** `opening` and `search` say why they keep a context.
-* **Test:** `TestFrecencyZeroValue`.
-* **Mutations:** a zero `Frecency`'s half-life, map or maximum not
-  defaulted; the logger `WithLogger` gives is dropped; a nil logger is
-  written to; `ExamplePicker` sees no items; `ExampleMatcher_Rank` ranks
-  worst first.
+  * a secret value is drawn unmasked.
 
 ### Step 9: documentation, the release and the close-out
 
@@ -524,29 +512,23 @@ commands, and this step runs it; the record is written here.
   provider and its availability; prefixes; completion pop-ups and their
   ID; persisting recents; the file provider and its `fs.FS`; what
   `CommandConsumer` lets any pane do.
-* ~~**Examples,** compiled and run: `ExamplePicker` and
-  `ExampleMatcher_Rank`.~~ *(2026-10-19, D10: moved to Step 8a.)*
-* *(2026-10-19, D10)* **Waits for**
-  [0019-PLAN-go-library-api-practices.md](0019-PLAN-go-library-api-practices.md)
-  to be complete. The release notes and `docs/guides/migrating.md` list its
-  changes beside this PLAN's: the stated contracts, the new examples, the
-  named errors, `palette.WithLogger(*slog.Logger)`, a zero `Frecency` that
-  works, `keymap.LoadError.Error` with no `Err`, and the conformance
-  checks. Each is an addition, or a change to an unreleased package, so
-  "additions only" still holds.
+* **Examples,** compiled and run: `ExamplePicker` and
+  `ExampleMatcher_Rank`.
 * **Docs tree:** `docs/architecture.md` gains both packages and their
   imports; `docs/guides/building-workspaces.md` gains `CommandConsumer`,
   `Close`, `Theme` and `Bindings`; `docs/glossary.md` its final entries;
   `docs/README.md` rows; README Status.
-* **The release, `v0.13.0`,** as 0007-PLAN's Steps 8 and 12 ran:
-  * `docs/guides/migrating.md` gains "Migrating to `v0.13.0`": additions
+* **The release, ~~`v0.13.0`~~ `v2.1.0` (A5.1),** as 0007-PLAN's Steps 8
+  and 12 ran, and 0020-PLAN's Step 13 for the `/v2` path:
+  * `docs/guides/migrating.md` gains "Migrating to `v2.1.0`": additions
     only;
   * release notes in the execution record;
   * the disclosure guard over the outgoing commits, then the owner's push;
   * CI green on `main`, then the owner's annotated tag, and CI green on
     the tag;
   * the consumer smoke test, in a scratch module outside the repository
-    with `GOWORK` empty: `go get` the tag from the proxy, build a program
+    with `GOWORK` empty: `go get github.com/maccavelli/go-tui-lib/v2@v2.1.0`
+    from the proxy, build a program
     that opens the palette over a registry and runs a command through it,
     under staticcheck, with a negative control seen to fail.
 * This PLAN becomes `complete`, and its `docs/README.md` row says so.
@@ -563,8 +545,8 @@ commands, and this step runs it; the record is written here.
     `linux/386`;
   * `make fuzz`.
 * `go mod tidy -diff` is clean, and `go.mod` gains no requirement.
-* `make apicheck` reports no incompatible change against `v0.12.0`, and
-  `scripts/apicheck.allow` stays empty.
+* `make apicheck` reports no incompatible change against ~~`v0.12.0`~~
+  `v2.0.0` (A5.1), and `scripts/apicheck.allow` stays empty.
 * `internal/conformance` passes for `fuzzy` and `palette`: enums, names,
   options, stability lines, and no output, environment, exit or process.
 * No default binding in `palette` is `ctrl+c`.
@@ -574,7 +556,8 @@ commands, and this step runs it; the record is written here.
 
 ## Rollout and Rollback
 
-* **Rollout.** The owner pushes Steps 1–9 and tags `v0.13.0`. pi-go adopts
+* **Rollout.** The owner pushes Steps 1–9 and tags ~~`v0.13.0`~~ `v2.1.0`
+  (A5.1). pi-go adopts
   the palette and the completion mode under its own records.
 * **Rollback.** Before the push, each step is one local commit. After it,
   a patch release fixes forward. Every change is an addition, so a program
@@ -821,676 +804,839 @@ at Step 9, with the index's.
 
 ### Step 5: `palette`, the engine
 
-*2026-10-18.* The owner approved ("committed, proceed") after `5999a38`.
+*2026-10-25.* The owner accepted MADR A5 with both recommendations and
+approved this step ("committed, proceed with rcommendations").
 
-#### Deviations
+* **`palette`** is new, a Bubble Tea package
+  (`palette/doc.go`, with its stability line):
+  * `palette/provider.go`: `Provider` (`Name`, `Search(ctx, Search, yield)`),
+    the optional `Discoverer`, `Starter`, `Stopper`, `Prefixed` and
+    `Debouncer`; `Search` (`Text`, `Matcher`, `WhenContext`, A5.2); `Hit`
+    with the twelve fields this step lists, `Run func(jsontext.Value)
+    tea.Cmd` among them; `Availability` (`When`).
+  * `palette/options.go`: `Grouping` (`ByScore`, `ByProvider`; tokens
+    `score` and `provider`) through `internal/enum`'s `Names`;
+    `DefaultLimit` (200); `Option`, an interface with an unexported method;
+    `WithLimit`, `WithGrouping` and `WithLogger(slog.Handler)`.
+  * `palette/engine.go`, unexported: the engine Step 6's `Picker` wraps.
+    Each keystroke cancels the last generation's context, counts a new
+    generation, compiles one `fuzzy.Matcher`, and starts each target
+    provider's search on a goroutine, or a `tea.Tick` carrying the
+    generation for a provider with a debounce. Searches send into a
+    channel of 64. The drain command waits for the first event, then takes
+    what arrives within 16 ms, up to 64 hits, and returns
+    `hitsMsg{gen, events}`. `update` drops a batch or a debounce of another
+    generation, merges hits into a top-k kept in order under the limit,
+    de-duplicates by `ID`, and issues the next drain while searches run.
+    A search's error or panic is logged to the `slog.Handler` and is one
+    row naming the provider.
+* **Choices made within MADR §4.** None changes a decision; they are
+  listed for Step 6, which builds on them:
+  1. `Start` runs once per opening of the picker, on a goroutine of its
+     own, with a context that closing cancels; each search waits for it
+     or for its own cancellation. The first version used `sync.Once`,
+     which held a second search on a mutex behind a slow `Start`,
+     deaf to its own cancellation. `TestNoLeaks` hung on it: synctest does
+     not count a mutex wait as durable, so `synctest.Wait` never returned.
+  2. `Stop` is called off the event loop, after the opening's searches and
+     `Start`s have returned, and only for a provider used in that opening.
+     A panic in it is logged.
+  3. A drain also returns as soon as every search it waits for has ended,
+     so the last batch does not wait out its frame.
+  4. Without a prefix, every available provider searches, prefixed ones
+     too. A prefix belongs to an available provider only.
+  5. An empty query asks the discoverers alone. `Search` is never called
+     with empty text.
+  6. A hit with an empty `ID` is never de-duplicated.
+  7. Failure rows follow the hits, outside the limit, in the order the
+     failures arrived. `?`'s rows carry the prefix as `Text` and the
+     provider's name as `Group`.
+  8. Registration returns a `When` that does not parse as an error, and
+     reads `Prefix` and `Debounce` once. `Register`'s exported signature is
+     Step 6's.
+* **Tests** (`palette/engine_test.go`), each inside `testing/synctest`
+  through a loop that plays Bubble Tea's, with fake providers:
+  `TestStaleHitsNeverAppear`; `TestBatches` (`64`: 200 hits arrive in
+  batches of at most 64; `frame`: a lone hit within 16 ms);
+  `TestFailuresAreContained` (an error, a panic and a failed `Start`: three
+  rows naming the providers, none showing the error, each error in the log,
+  and the good provider's hits); `TestNoLeaks` (the keystroke cancels the
+  last search, closing cancels a `Start` still running and stops the used
+  provider and not the unused one; `synctest.Test` returns, and the
+  `goroutineleak` profile, taken after it, reports `total 0`);
+  `TestAvailability`; `TestPrefixes`; `TestDebounce`; `TestDuplicates`;
+  `TestLimit` (checked after every message); `TestGrouping`;
+  `TestStartAndDiscover`. `go test -race -count=200 ./palette/` is clean.
+* **Conformance:** `TestEveryEnumRoundTrips` failed on the new enum
+  ("palette.Grouping is an enum the table lacks") before the table gained
+  `palette.Grouping`.
+* **Mutations,** through `python3 -m tools.verify mutate` on scratch
+  copies, 21 killed of 21. The PLAN's five come first:
 
-* **D2 (2026-10-18): the `goroutineleak` profile is blind inside a
-  synctest bubble.** The step's leak test took the profile in the bubble,
-  as written. With the drain made to ignore a cancelled search, three
-  drain goroutines were left blocked: `synctest.Test` failed ("deadlock:
-  main bubble goroutine has exited but blocked goroutines remain"), and
-  the profile read "goroutineleak profile: total 0". A probe in a scratch
-  module outside the repository gave "total 1" for one goroutine blocked
-  on an unreachable channel outside a bubble, and "total 0" inside one.
-  The cause is the runtime's: a goroutine blocked in a bubble waits with a
-  durable reason, which the leak detector's `isMaybeRunnable`
-  (`runtime/mgc.go`) does not list and counts as maybe runnable. (A first
-  probe that seemed to see the leak in a bubble ran after the outside
-  case, and saw that case's goroutine; run alone, it read "total 0".)
-  * **Decision** (the owner, "option 1"): `synctest.Test` stays the leak
-    check in the bubble, and the profile is taken in a test outside any
-    bubble, on the real clock; the leaking mutation must make both fail.
-    [0008-MADR-command-palette.md](0008-MADR-command-palette.md) gains A5,
-    and A3 item 13 is struck through and points to it.
-  * **Files:** none added to the step; the test is in
-    `palette/engine_test.go`.
+  | Mutation | Killed by |
+  | :--- | :--- |
+  | `update` ignores a batch's generation | `TestStaleHitsNeverAppear`: `rows ["a" "b"]; want only b` |
+  | a keystroke does not cancel the last search | `TestNoLeaks`: "the search for a was not cancelled by the next keystroke" |
+  | a provider's panic is not recovered | `TestFailuresAreContained`: the test binary panics, `boom` |
+  | de-duplication keeps the first hit | `TestDuplicates`: `x:subsequence/1`, want `x:exact/5` |
+  | the drain ignores the 64-hit bound | `TestBatches`: `batches [200]` |
+  | a stale debounce still launches | `TestDebounce`: `40ms in, searched ["ab"]` |
+  | the kept hits are not cut to the limit | `TestLimit`: "13 hits kept; the limit is 5" |
+  | closing does not cancel the opening's context | `TestNoLeaks`: synctest's "deadlock: main bubble goroutine has exited but blocked goroutines remain" |
+  | closing stops a provider that was not used | `TestNoLeaks`: "stopped 1 and 1 times" |
+  | every search starts the provider afresh | `TestStartAndDiscover`: "started 2 times in one opening" |
+  | availability is ignored | `TestAvailability`: `editor searched ["x" "y"]` |
+  | a prefix is not taken off the query | `TestPrefixes`: `commands asked ">ab"` |
+  | `?` searches instead of listing the prefixes | `TestPrefixes`: `? lists []` |
+  | the drain ignores its frame | `TestBatches`: "after 16ms: rows []" |
+  | a failure is not logged | `TestFailuresAreContained`: the log lacks `provider=bad` |
+  | a hit's group does not default to its provider | `TestGrouping`: `b1's group ""` |
+  | `ByProvider` orders by score | `TestGrouping`: `provider: rows ["b1" "a1" "b2" "a2"]` |
+  | an empty query skips the discoverers | `TestStartAndDiscover`: `an empty query: rows []` |
+  | the drain waits out its frame after every search ended | `TestDuplicates`: `rows []` |
+  | the enums table lacks `palette.Grouping` | `TestEveryEnumRoundTrips` |
+  | a goroutine leaks beside `TestNoLeaks` | `noLeaks`: "leaked goroutines" |
 
-#### What was built
-
-* **`palette/provider.go`:** `Provider` (`Name`, `Search(ctx, Input,
-  yield)`), and the optional `Discoverer`, `Starter`, `Stopper`,
-  `Prefixed` and `Debouncer`; `Input` (`Text`, `Matcher`,
-  `WhenContext`); `Hit`, with A3's fields (`Ranges`, `Command`,
-  `Params`, `Run func(jsontext.Value) tea.Cmd`); `Availability`.
-* **`palette/options.go`:** `Option`, opaque; `WithLimit` (default
-  `DefaultLimit`, 200; below 1 is the default), `WithLogger` and
-  `WithGrouping`; `Grouping` (`ByScore`, `ByProvider`; tokens `score`,
-  `provider`) through `internal/enum`. `WithGrouping` is here, not in
-  Step 6, because the engine orders the results by it.
-* **`palette/engine.go`,** unexported, for Step 6's `Picker`:
-  * `register` reads a provider's prefix and debounce once, and parses its
-    `When`; `begin(wc)` decides availability at open; `end` cancels the
-    opening's context and calls `Stop` on each available `Stopper`.
-  * `query(text)` starts a generation: it cancels the last one's context,
-    compiles one `fuzzy.Matcher`, takes the longest available prefix that
-    matches (its spaces trimmed), and starts each provider in scope in a
-    goroutine, or after its debounce through a command that a cancel
-    ends. An empty query asks only the `Discoverer`s. A query of `?` alone
-    lists the available prefixes when there is one, and is searched as
-    any query when there is none.
-  * `drain` waits for the first event, then takes what arrives within one
-    16 ms frame, up to 64 hits, or until the pending providers are done; a
-    cancelled search sends nothing. `update` drops a batch or a debounce
-    start of an earlier generation, merges the rest, and returns the next
-    drain while a provider is pending.
-  * `merge` sanitises `Text`, `Group`, `Help`, `Hint` and `Disabled`
-    with `sanitize.Line` (A3 item 9), as it does each provider's name at
-    `register`; fills an empty `Group` with the provider's name, and an
-    empty `ID` with the provider's name and the text; keeps the better
-    score of two hits with one ID; and keeps the best `WithLimit`. The
-    order is total: grade, value, shorter text, provider, then the
-    provider's own order; for an empty query, the providers' order and
-    each one's.
-  * A provider's error, its panic (recovered, naming it) and a failed
-    `Start` end it; its name goes to `failures()` and the error, with the
-    name, to the `WithLogger` handler as an error record. A `When` that
-    does not parse makes the provider unavailable, and a failure in every
-    search of every opening.
-* **`internal/conformance/enums_test.go`:** `palette.Grouping` in the
-  table. **`docs/glossary.md`:** `Provider`, `Input`, `Hit`,
-  `Availability`, `Grouping`, and the five capabilities, checked first
-  with `tools.verify names`: "11 planned name(s), clean".
-
-#### Tests
-
-`palette/engine_test.go`, 18 tests. All but one run inside
-`testing/synctest`, through a harness that runs each command in a
-goroutine of its own and gives each message to the engine on the test's
-goroutine, as Bubble Tea does: `TestStaleBatchDropped`,
-`TestSlowProviderOldQuery`, `TestKeystrokeCancels`, `TestBatchBounds`
-(fast and slow), `TestFailuresContained`, `TestNoLeaks` (cancelled and
-closed), `TestAvailability`, `TestPrefixes`, `TestDebounce`,
-`TestDeduplicate`, `TestTopK`, `TestDiscover`, `TestStartStop`,
-`TestClean` and `TestGrouping`. `TestNoLeaksProfile` runs outside a
-bubble, on the real clock (D2). Two fakes in the first draft were wrong,
-not the engine: one yielded without ever blocking, so the harness could
-never settle, and one slept through its cancellation; each now waits on
-its context, as a provider should.
-
-#### Fixed within the step
-
-The first gate run failed two gates, both on this step's code:
-`modernize` ("go fix has suggestions": a composite literal in
-`listPrefixes` can name the promoted fields of `kept`), applied with `go
-fix ./palette/`; and `release-check`'s golangci-lint, `errcheck` on
-`return src.p.(Discoverer).Discover(s.ctx, yield)`, rewritten as a
-checked type assertion. The mutations and every gate were run again on
-the fixed code; the figures below are that run's.
-
-#### Mutations
-
-Through `python3 -m tools.verify mutate`, each on a copy: "mutate: 16
-killed, 0 survived, 0 errors". The plan's five come first.
-
-| Mutation | Killed by |
-| :--- | :--- |
-| the generation check is removed | `TestStaleBatchDropped`: `after a stale batch the results are ["beta" "alpha"]; want [beta]` |
-| the context is not cancelled on a new keystroke | `TestKeystrokeCancels`: "after a second keystroke 0 searches were cancelled; want 1" |
-| a provider panic is not recovered | `TestFailuresContained`: "panic: boom" |
-| de-duplication keeps the first hit | `TestDeduplicate`: `worse then better: ["worse"]; want [better]` |
-| the drain loop ignores the 64-hit bound | `TestBatchBounds/fast`: "a batch of 200 hits; want at most 64" |
-| the drain ignores a cancelled search while it waits | `TestNoLeaks/cancelled`: "panic: deadlock: main bubble goroutine has exited but blocked goroutines remain" |
-| the same, against the profile (D2) | `TestNoLeaksProfile`: "the goroutineleak profile holds the palette's goroutines" |
-| the drain ignores the frame | `TestBatchBounds/slow`: "a batch of 20 hits, one every 5ms; want at most 4 in a 16ms frame (batches [20])" |
-| availability is ignored | `TestAvailability`: `unfocused: editor asked ["x"], all ["x"]; want none and one` |
-| a prefix does not restrict the query | `TestPrefixes`: `> open: []; want [open file]` |
-| debounce is ignored | `TestDebounce`: `29ms after the last keystroke the provider was asked ["a" "ab"]; want nothing yet` |
-| a hit's text is not sanitised | `TestClean`: `Text is "a\x1b[31mred\x1b[0m\nline"; want "ared line"` |
-| the limit is ignored | `TestTopK` and the harness: "64 hits kept under a limit of 10" |
-| `Start` runs before every search | `TestStartStop`: "two openings started 6 times and stopped 2; want 2 and 2" |
-| an empty query is ordered by score | `TestDiscover`: `the empty query lists ["c" "a" "z" "y" "bb"]; want [c a bb z y]` |
-| `palette.Grouping` is missing from the conformance enum table | `TestEveryEnumRoundTrips`: "palette.Grouping is an enum the table lacks: add it to enums" |
-
-#### Gates
-
-* **The Windows host,** through `python3 -m tools.verify gates --label
-  p8s5c` over the step's files, the default list: "gates: 19 passed, 0
-  failed, 0 skipped in 487s"; `release-check` "242 file(s) clean in 1
-  module(s)" (205s), `race` 81s, `shuffle` 87s, `lc-all-c` 44s, `vuln`
-  "No vulnerabilities found", `tools-tests` "Ran 62 tests". `apicheck`
-  alone, with `--only`: "against v0.12.0, 0 incompatible change(s)".
-* **The macOS host and the Linux host: not yet run.** This session ran on
-  the Windows host, which has no `verify.json`, so neither `remote` nor
-  `scan` can run from it.
-* **Identifier scan: not yet run,** for the same reason. The step's diff
-  was read for hostnames, account names and real-machine paths, and holds
-  none; that is a reading, not the tool's scan.
+  *2026-10-25:* the first run left "closing does not cancel the opening's
+  context" alive. Closing also cancels the generation's context, so only
+  a running `Start` could tell the two apart. `TestNoLeaks` gained a
+  provider whose `Start` runs until closing, and the mutation is now
+  killed.
+* **Names:** `python3 -m tools.verify names` over the eleven exported
+  types: "11 planned name(s), clean". `docs/glossary.md` gains two
+  `palette` rows.
+* **Gates,** through `tools.verify` on the final tree: macOS, over the
+  step's six Go files and four records, "gates: 19 passed, 0 failed, 0
+  skipped"; the Linux host and the Windows host each "gates: 18 passed,
+  0 failed, 1 skipped", the skip being `gofmt`, which a remote run is given
+  no files for. `release-check` is clean on each: 309 tracked files on
+  macOS, where `palette/` is untracked, and 314 on the hosts, whose
+  copies' index tracks its five files. `make lint` reports "0 issues" for
+  `GOOS=linux`, `darwin` and `windows`. The identifier scan of the change
+  and the untracked files is clean.
+* **Not done here, by the PLAN:** `Ranges` are filled for drawn rows, and
+  failure rows are drawn muted, by Step 6's pane. `Register`, `Open` and
+  the `Picker` are also Step 6's.
 
 ### Step 6: `palette`, the pane and its keys
 
-*2026-10-18.* The owner committed Step 5 as `c273ad7`, chose MADR A4 item
-2 option (a) ("option a, proceed"), and the recommended resolution of D3
-and D4 ("recommended for both, proceed").
+*2026-10-25.* The owner approved this step ("proceed"). One deviation,
+D1, below.
 
-#### Deviations
+#### Deviation D1, 2026-10-25: the workspace told an overlay nothing when it closed it
 
-* **D3 (2026-10-18): two open pickers take each other's batches, and one
-  can panic.** Found while designing the `Picker`, before its code: the
-  workspace broadcasts a message it has no case for to every open overlay
-  (`workspace/workspace.go:583`), and Step 5's engine tells its batches
-  apart only by a generation number, which every engine starts at 1. In a
-  scratch clone of `c273ad7`, two engines open at once, the second given
-  the first's batch: "panic: runtime error: index out of range [1] with
-  length 1", in `engine.clean`. Step 5's tests never had two engines open.
-  * **Decision** (the owner): each batch and debounced start carries a
-    pointer to its search, and `update` takes it only from its current
-    search; the generation counter goes. A test gives one engine's batch
-    to another and requires it dropped, with a mutation that removes the
-    check. [0008-MADR-command-palette.md](0008-MADR-command-palette.md)
-    gains A6.
-  * **Files:** `palette/engine.go` and `palette/engine_test.go`, already
-    under this step's `palette/`.
-* **D4 (2026-10-18): Step 6 cannot record a recent.** Its accept bullet
-  records the hit in the recents, but `Frecency` is built in Step 8, and
-  `WithRecents` (MADR A3 item 7) was given to no step.
-  * **Decision** (the owner): the recents record and `WithRecents` move
-    to Step 8; Step 6's accept runs the hit and closes. Step 6's golden
-    frame "an empty query with recents" draws the hits a `Discoverer`
-    lists. Both steps are annotated above. No MADR change: no decision
-    moves, only the step that builds it.
-  * **Files:** none added.
-* **D5 (2026-10-18): an overlay is never told it was closed.** Found
-  while designing the `Picker`'s close: `closeOverlay` sends `PaneBlurMsg`
-  and then removes the overlay, and `removeOverlay` "sends no message"
-  (`workspace/overlay.go`); a modal overlay pushed above sends the same
-  `PaneBlurMsg` to the one beneath, which stays open; a non-modal overlay
-  is sent nothing. A picker closed by esc with a provider still running
-  would never cancel its search: the provider's goroutine blocks once its
-  channel is full, against MADR A3 item 13.
-  * **Decision** (the owner, "option 1"): `workspace.OverlayClosedMsg{ID}`
-    goes to an overlay's pane whenever the workspace removes it, after any
-    `PaneBlurMsg` and after the removal; the `Picker` ends its search on
-    it. [0008-MADR-command-palette.md](0008-MADR-command-palette.md)
-    gains A7.
-  * **Files added to this step:** `workspace/overlay.go`, a test file
-    under `workspace/`, and `docs/glossary.md`'s `workspace` row.
-  * **Tests and mutations added:** each of esc, `Pop`, `Close` and a
-    replacing `Push` sends the message once, after the removal, and a
-    covered overlay is sent none; the mutations "no message on `Pop`" and
-    "no message when replaced".
+* **Found,** before any code of this step: `Pop`, `Close(id)`, the `esc`
+  binding and a replacing `Push` remove an overlay through
+  `removeOverlay`, which sent no message (`workspace/overlay.go:126-134`
+  at `916cd07`). `PaneBlurMsg` came both when a modal overlay closed and
+  when another covered it, and not at all when it was closed while
+  covered, or for a non-modal overlay. A picker closed mid-search would
+  have left its searches blocked on their channel, against MADR §4 and A3
+  item 13.
+* **Resolutions offered:** the workspace tells the overlay
+  (recommended); or the picker's session follows the keyboard, with
+  `Start` and `Stop` on every cover and uncover, and nothing for Step 7's
+  non-modal pop-up.
+* **Chosen by the owner,** 2026-10-25: "Workspace tells it
+  (Recommended)". MADR A6 records the decision; Step 6 is annotated,
+  and its paths gain `workspace/overlay.go` and `workspace/closed_test.go`.
 
 #### What was built
 
-* **`workspace/overlay.go`** (D5): `OverlayClosedMsg{ID}`, sent through
-  the pane's `Update` by `closeOverlay`, the path of esc, `Pop` and
-  `Close`, after the `PaneBlurMsg` and the removal, and by a `Push` that
-  replaces an open overlay, before the new one's `SizeMsg`.
-* **`palette/engine.go`** (D3): `hitsMsg` and `startMsg` carry their
-  `*search`, and `update` takes one only from `e.cur`; the generation
-  counter is removed. `listingPrefixes` and `matcher` serve the `Picker`.
-* **`palette/options.go`:** `WithGOOS` (default `runtime.GOOS`) and
-  `WithPlaceholder`; `OverlayOption`, opaque, with `WithID` (default
-  `DefaultID`, "palette"), `WithAnchor` and `WithSize` (default
-  `DefaultWidth` by `DefaultHeight`, 80 by 16).
-* **`palette/picker.go`:**
-  * `DefaultRules()`: ctrl+p to `palette.open` globally with
-    `!workspace.modal`; in `kind:picker`, up and ctrl+p, down and ctrl+n,
-    pgup, pgdown, enter and tab to the navigation commands.
-  * `NewPicker`, `Register`, `Open` (the key path and when context read
-    before the push; an open picker under another ID closed first),
-    `OpenCommand` (`command.MustNew`, `UI`, `Loop`, the caller's options
-    after).
-  * The `Picker` is a `workspace.Pane`, `KeyContexter`, `CommandConsumer`
-    (while open and not closing), `EscConsumer` (while the query is not
-    empty) and `Cursorer` (the input's, real, not virtual).
-  * The input is a `textinput.Model` with the `Prompt` glyph, the `Mask`
-    glyph as its echo character, the theme's styles, and `fuzzy.MaxQuery`
-    as its limit.
-  * Each row: the `Focus` marker on the selected row, with bold; the text
-    cut with `internal/sanitize`'s `Truncate` in `w.WidthMethod()` and the
-    `Ellipsis`; the match styled on its bytes (MADR A4 item 2 (a)), with
-    `Accent` and an underline, from the hit's own `Ranges` or, for a
-    drawn row only, `Matcher.Match`; a badge in words for a disabled hit
-    and for a mutating or destructive one; the hint, `Hit.Hint` or
-    `Bindings().Shortcut` on the path at open. Under `ByProvider`, a bold
-    muted header before each group; after the hits, a muted row naming
-    each failed provider.
-  * The help line: the selected hit's `Help`, or a disabled hit's reason,
-    and the count, "k of n", ", searching" with the `Ellipsis` while a
-    provider runs, or "no matches".
-  * Accept runs `Hit.Run(nil)` (D4), ends the search, and returns
-    `workspace.Close`; a disabled hit sets the reason; a prefix "?" listed
-    fills the input. `OverlayClosedMsg` ends the search (D5). The wheel
-    moves the rows by one, keeping the selection among them; a left click
-    runs the hit under it.
-* **`docs/glossary.md`:** `Picker`, `OverlayOption` under `palette`, and
-  `OverlayClosedMsg` under `workspace`, checked first with
-  `tools.verify names`: "3 planned name(s), clean".
-* **`palette/provider.go`:** `Hit.Ranges`'s documentation says who fills
-  them: the palette, for the rows it draws, unless the provider set them.
-
-#### Tests
-
-* **`palette/picker_test.go`,** 16 tests through a real
+* **`workspace`** (A6): `OverlayClosedMsg struct{}`, sent through an
+  overlay's `Update` by `removeOverlay`, the one path every close takes,
+  after `PaneBlurMsg` when the overlay had the keyboard; its command is
+  batched with the closing's. `Push` and `closeOverlay` batch it. Every
+  existing workspace test passes unchanged.
+* **`palette`:**
+  * `palette/picker.go`: `Picker`; `NewPicker(w, opts...)`;
+    `Register(Provider, Availability) error`; `Open(opts...) tea.Cmd`,
+    which reads `w.KeyPath()` and `w.WhenContext()` before it pushes a
+    modal overlay; `OpenCommand(id, title, opts...) command.Command`, a
+    `Loop`, `UI` command whose handler returns `Open`'s command; and the
+    pane's `Update`, `KeyContexts` (`kind:picker`), `ConsumesCommand`,
+    `ConsumesEsc` and `Cursor`. The `textinput.Model` is held directly,
+    with a real cursor.
+  * `palette/view.go`: `View`: the input, a window of the rows, and the
+    help line; the selected row's `Focus` glyph and bold; highlights
+    from `fuzzy.Cells`, underlined and in `Accent`, each piece cut by
+    `internal/sanitize`'s `Truncate` in `w.WidthMethod()` (A5.3); danger
+    badges in words between `BadgeOpen` and `BadgeClose`, `Warning` for
+    `mutating` and `Error` for `destructive`; key hints from
+    `w.Bindings().Shortcut` along the path at open; truncation with
+    `Ellipsis`.
+  * `palette/keys.go`: `DefaultRules()`, A3 item 1's global `ctrl+p` and
+    `kind:picker` bindings; the commands' IDs stay unexported strings.
+  * `palette/options.go`: `WithGOOS`, `WithPlaceholder`; `OverlayOption`,
+    an interface with an unexported method, with `WithID`, `WithAnchor`
+    and `WithSize`.
+  * `palette/engine.go`: a hit's `Text`, `Group`, `Help`, `Hint` and
+    `Disabled`, and a provider's name, go through `sanitize.Line` as they
+    arrive (A3 item 9); `hitsMsg` and `startMsg` name their engine; the
+    engine remembers the prefix a query used.
+  * `palette/doc.go` describes the `Picker`.
+* **Choices made within MADR §7 and A3.** None changes a decision:
+  1. `Register` returns an error for a `When` that does not parse, and
+     adds nothing; §4's sketch had no result.
+  2. `OpenCommand` keeps A3's signature and panics when `command.New`
+     refuses its definition, as `command.MustNew` does.
+  3. An opening's overlay is modal, centred, `palette` by ID and 72 × 16
+     by default. Opening an open picker opens it afresh; under another ID,
+     the old overlay is closed first.
+  4. The input takes at most 256 characters, never more than the
+     matcher's 256 graphemes; its prompt, mask and styles are taken from
+     the workspace's theme each time it draws.
+  5. The selection stops at either end; a page is the result lines drawn.
+  6. A disabled hit's reason is drawn at the right of its row, where a
+     hint would be, and in the help line; a failure's row is the `Failed`
+     glyph, the provider's name and "failed", muted.
+  7. The count reads "3 of 40", ", searching" with the ellipsis while
+     searches run, "searching" with it before any hit, and "no results".
+  8. `esc` that reaches the picker clears the query; tab under a prefix
+     keeps the prefix; accepting or completing one of `?`'s rows types
+     its prefix and runs nothing.
+  9. The wheel scrolls one line and keeps the selection on a drawn line;
+     a left click on a row accepts it.
+  10. After a hit is accepted the picker takes no more input until it is
+      closed.
+  11. Below 8 cells of text, the hint is dropped, then the badge.
+* **Tests** (`palette/picker_test.go`), each through a real
   `workspace.Workspace` with `workspace.DefaultRules()` and
-  `palette.DefaultRules()`, in `testing/synctest`, each command run in a
-  goroutine and each message given to the workspace, as Bubble Tea does:
-  `TestOpenKey`, `TestPickerKeys`, `TestBurstOrder`, `TestEsc`,
-  `TestClosedEndsSearch`, `TestUserRebind`, `TestWithoutRules`,
-  `TestThemeFollows`, `TestEscapeSequenceRow`, `TestHintFromOpenPath`,
-  `TestOnlyVisibleRowsMatched`, `TestHighlightWidths` (under `WcWidth`
-  and `GraphemeWidth`), `TestProviderRanges`, `TestCursor`, `TestMouse`,
-  `TestDisabled` and `TestPrefixAccept`. `TestMouse` draws a frame first:
-  the workspace hit-tests the mouse against the frame drawn last.
-* **`palette/engine_test.go`:** `TestTwoEngines` (D3).
-* **`workspace/closed_test.go`:** `TestOverlayClosedMsg` (esc, `Pop`,
-  `Close` and a replacing `Push`, modal; esc and `Pop`, not modal) and
-  `TestCoveredOverlayNotClosed` (D5).
-* **Golden frames,** `palette/golden_test.go`, 64 files under
-  `palette/testdata/golden/`: recents, highlights, truncated, danger,
-  disabled, error, searching and hint, across {colour, none} × {UTF-8,
-  ASCII} at 60 and 100 columns, each line checked with `tuitest.Fits`.
-  Read before commit. Bold and underline stay without colour. lipgloss
-  renders an underlined string one character at a time, so a match's
-  escape codes repeat for each character; `fuzzy` gives one range for the
-  match ("fi" in "fixture.go": `[{0 2}]`).
+  `palette.DefaultRules()`, inside `testing/synctest`, with a loop that
+  plays the program's: `TestOpenKey`; `TestPickerKeys`;
+  `TestKeysRunInOrder` ("down, down, enter, down, enter" in one burst
+  runs the third row alone); `TestEscClearsThenCloses`; `TestRebind`;
+  `TestWithoutRules`; `TestThemeFollows`; `TestHitTextSanitized`;
+  `TestHints`; `TestOnlyVisibleMatched`; `TestCursor`; `TestMouse`;
+  `TestHighlightCells` and `TestRowHighlights` (each highlight on the
+  cells `fuzzy.Cells` gives, under `WcWidth` and `GraphemeWidth`, after a
+  ZWJ family); `TestClosedMidSearch` (by `esc`, and by `Close` while
+  covered: the provider stopped each time, and the `goroutineleak`
+  profile reports `total 0`); `TestOpenWhileOpen`;
+  `TestRegisterRefusesBadWhen`; `TestTwoPickers`;
+  `TestDisabledDoesNotRun`; `TestScrollFollowsSelection`;
+  `TestGroupHeaders`; `TestCompleteKeepsPrefix`. `workspace` gains
+  `TestOverlayClosedMsg` (`workspace/closed_test.go`): each of the four
+  ways sends it once, after `PaneBlurMsg`, and returns its command; a
+  covered overlay closed is told too; one still open is not.
+  `go test -race -count=50 ./palette/` is clean.
+* **Golden frames,** `TestPickerGolden`, across {colour, no colour} ×
+  {UTF-8, ASCII} at 60 and 100 columns, each line checked with
+  `tuitest.Fits`: `picker-recents` (an empty query's recent hits),
+  `picker-query` (highlights, a truncated highlight, both danger badges,
+  a disabled row, a hint of the hit's own and one from the keymap),
+  `picker-error` (a provider's failure) and `picker-searching`. All 32
+  were read before this record was written.
+* **Mutations,** through `python3 -m tools.verify mutate` on scratch
+  copies. The PLAN's seven, A5.3's and D1's two come first:
 
-#### Fixed within the step
+  | Mutation | Killed by |
+  | :--- | :--- |
+  | the selected row loses its glyph marker | `TestPickerGolden`: `picker-recents color.utf8.60: line 2 differs`, want `▸ Open settings` |
+  | highlights use rune indexes | `TestRowHighlights`: `method 0: highlighted cells [{11 13} {14 16}]; want [{12 14} {15 17}]` |
+  | `esc` closes with a non-empty query | `TestEscClearsThenCloses`: `esc with a query: input "ab", overlays []; want it cleared and open` |
+  | truncation counts bytes | `TestHighlightCells`: `method 0: a row of exactly its 15 cells was cut` |
+  | `ConsumesCommand` returns false | `TestPickerKeys`: `ctrl+n: selection 0; want 1` |
+  | `sanitize.Line` is skipped for a hit | `TestHitTextSanitized`: "the view holds the hit's escape sequences" |
+  | the hint uses the overlay's path, not the one at open | `TestHints`: `no hint ctrl+k` |
+  | the cut is in grapheme width under `WcWidth` (A5.3) | `TestRowHighlights`: `method 0: highlighted cells [{16 17}]; want [{12 14} {15 17}]`; `TestHighlightCells` too |
+  | a replacing `Push` sends no `OverlayClosedMsg` (D1) | `TestOverlayClosedMsg/push`: `the closed overlay got 0 OverlayClosedMsgs; want 1` |
+  | the `Picker` ignores `OverlayClosedMsg` (D1) | `TestClosedMidSearch`: `closed by esc: stopped 0 times; want 1`, then synctest's "deadlock: main bubble goroutine has exited but blocked goroutines remain" |
+  | `removeOverlay` sends no `OverlayClosedMsg` | `TestOverlayClosedMsg`: `got 0 OverlayClosedMsgs; want 1`, in every case |
+  | `OverlayClosedMsg` comes before `PaneBlurMsg` | `TestOverlayClosedMsg`: "OverlayClosedMsg came before PaneBlurMsg" |
+  | the closed overlay's command is dropped | `TestOverlayClosedMsg`: "the closed overlay's command was not returned" |
+  | a batch is taken whatever engine sent it | `TestTwoPickers`: `the lower picker's rows ["theirs" "mine"]` |
+  | accepting does not close the picker | `TestPickerKeys`: `enter left [palette] open` |
+  | a disabled hit runs | `TestDisabledDoesNotRun`: `enter on a disabled hit ran ["a1"], overlays []` |
+  | `Open` reads the key path after it pushes | `TestHints`: `no hint ctrl+k` |
+  | keys after an accept are still taken | `TestKeysRunInOrder`: `ran ["c1" "d1"]; want c1 alone` |
+  | the wheel leaves the selection off the window | `TestMouse`: `wheel down: top 1, selection 0; want 1 and 1` |
+  | a click runs the row below the one under it | `TestMouse`: `a click on the third row ran ["d1"]; want c1` |
+  | tab drops the query's prefix | `TestCompleteKeepsPrefix`: `the input holds "Open file"; want >Open file` |
+  | accepting a row of `?` closes the picker | `TestCompleteKeepsPrefix`: `enter on ?'s row: input "?", overlays []` |
+  | `ctrl+p` opens under a modal overlay | `TestOpenKey`: `ctrl+p under a modal dialog: 1 more requests` |
+  | the window does not follow the selection down | `TestScrollFollowsSelection`: `nine downs: selection 9, top 0; want 9 and 2` |
+  | `ByProvider` draws no group headers | `TestGroupHeaders`: `lines ["a1" "a2" "b1" "" ""]` |
+  | the count does not say the providers still search | `TestPickerGolden`: `picker-searching color.utf8.60: line 10 differs` |
+  | a provider's name is not sanitised | `TestHitTextSanitized`: `the provider's name is "items\x1b]0;title\a"` |
+  | a disabled hit's reason is not on its row | `TestDisabledDoesNotRun`: "the reason is not on the row and in the help line" |
 
-The first full gate run failed two gates on this step's code, and was
-stopped once, early, because a change landed while it read the tree:
-`modernize`, a composite literal `go fix` names the promoted fields of
-(applied with `go fix ./palette/`); and `release-check`'s golangci-lint,
-five gocritic `evalOrder` (`return p, p.method(...)`, where the method
-changes `p`; the command is now taken first), revive's "exported const
-DefaultHeight should have its own declaration", and staticcheck's ST1018
-on the ZWJ family in `TestHighlightWidths`. The test had been written with
-`‍` escapes, which the file-writing tool turned into the characters;
-a script in the scratch directory escaped them again, and asserted it
-found two. The mutations and every gate ran again on the fixed code.
+  28 killed of 28. *2026-10-25:* the first run's "`Open` reads the key
+  path after it pushes" did not compile (`path` declared and not used), so
+  it proved nothing; its replacement, which reads the path in a deferred
+  call, is KILLED as above.
 
-#### Mutations
-
-Through `python3 -m tools.verify mutate`, each on a copy: "mutate: 13
-killed, 0 survived, 0 errors". The plan's seven come first.
-
-| Mutation | Killed by |
-| :--- | :--- |
-| the selected row loses its glyph marker | `TestFramesGolden`: "picker-recents color.utf8.60: line 2 differs", and every frame's selected row |
-| highlights use rune indexes | `TestHighlightWidths`, both methods: the family row broken mid-sequence, "want only file highlighted" |
-| `esc` closes with a non-empty query | `TestEsc`: `after the first esc the query is "it" and the overlays []; want it cleared and still open` |
-| truncation counts bytes | `TestHighlightWidths`: `the truncated row is "  zzzz…zz"; want it cut with no highlight` (no ellipsis) |
-| `ConsumesCommand` returns false | `TestPickerKeys`: "after down the selection is 0; want 1", and the moves as `RequestMsg`s |
-| `sanitize.Line` is skipped | `TestEscapeSequenceRow`: "the view has 15 rows; want 14" |
-| the hint uses the overlay's path, not the one at open | `TestHintFromOpenPath`: `the row is "> run x"; want it to end with the hint "ctrl+k"` |
-| a hit's own ranges are ignored | `TestProviderRanges`: `the row is "> abcdef"; want the hit's own range highlighted` |
-| a range outside the text is drawn | `TestProviderRanges`: `the row is "  ghi[j]"; want the ranges outside the text skipped` |
-| D3: a batch is taken from any search | `TestTwoEngines`: "panic: runtime error: index out of range [1] with length 1" |
-| D5: no `OverlayClosedMsg` on `Pop`, esc or `Close` | `TestOverlayClosedMsg`: "the pane was told []; want one OverlayClosedMsg for dlg" |
-| D5: no `OverlayClosedMsg` when replaced | `TestOverlayClosedMsg/replaced`: the same |
-| D5: the picker ignores `OverlayClosedMsg` | `TestClosedEndsSearch`: "closing cancelled 0 searches and stopped 0 times; want 1 and 1", then synctest's "deadlock: main bubble goroutine has exited but blocked goroutines remain" |
-
-#### Gates
-
-* **The Windows host,** through `python3 -m tools.verify gates --label
-  p8s6b` over the step's files, the default list: "gates: 19 passed, 0
-  failed, 0 skipped in 674s"; `release-check` "247 file(s) clean in 1
-  module(s)" (372s), `race` 86s, `shuffle` 96s, `lc-all-c` 49s, `vuln`
-  "No vulnerabilities found". `apicheck` alone: "against v0.12.0, 0
-  incompatible change(s)"; every change is an addition.
-  `internal/conformance` passed on its own before the run, and inside
-  `release-check`.
-* **The macOS host and the Linux host: not yet run,** and the
-  **identifier scan: not yet run,** as at Step 5: this host has no
-  `verify.json`. The step's diff was read for hostnames, account names and
-  real-machine paths, and holds none; that is a reading, not the tool's
-  scan.
+* **Names:** `python3 -m tools.verify names` over `workspace`'s
+  `OverlayClosedMsg` and `palette`'s `Picker` and `OverlayOption`: "3
+  planned name(s), clean". `docs/glossary.md` gains their rows.
+* **Gates:** through `tools.verify` on the final tree: macOS, over
+  the step's nine Go files and four records, "gates: 19 passed, 0 failed,
+  0 skipped"; the Linux host and the Windows host each "gates: 18
+  passed, 0 failed, 1 skipped", the skip being `gofmt`, which a remote
+  run is given no files for. `release-check` is clean on each: 314
+  tracked files on macOS, where the five new files are untracked, and
+  319 on the hosts, whose copies' index tracks them; gofmt and `make
+  lint` cover the untracked files on macOS. `make lint` reports "0
+  issues" for `GOOS=linux`, `darwin` and `windows`, after `go fix`'s two
+  suggestions and five `gocritic` evalOrder findings in `Update` were
+  fixed. `make apicheck`: "against v2.0.0, 0 incompatible change(s)".
+  The identifier scan of the change and the untracked files is clean.
+* **Not done here, by the PLAN:** the recents record on accept, with
+  `WithRecents` and `Frecency`, and the argument stage, so `Run` is
+  given `nil` arguments, are Step 8's; the built-in providers,
+  completion mode, `SetQuery`, `SelectedMsg` and the
+  `overlay:completion` bindings are Step 7's. Step 7's non-modal pop-up
+  ends its session on `OverlayClosedMsg` too.
 
 ### Step 7: built-in providers and completion mode
 
-*2026-10-18.* The owner committed Step 6 as `9cc8cf3`, and chose the
-recommended resolution of D6 and D7 ("recommended for both, proceed").
+*2026-10-25.* The owner approved this step ("committed all, proceed").
+Three deviations, D1 to D3, below.
 
-#### Deviations
+#### Deviation D1, 2026-10-25: `Recents` takes Step 8's `Frecency`
 
-* **D6 (2026-10-18): `Recents` needs `Frecency`, which Step 8 builds.**
-  Step 7 listed `Recents`; MADR §5 defines it as `Recents(f *Frecency,
-  inner Provider)`, and `Frecency` is Step 8's, as D4 found for the
-  recents record.
-  * **Decision** (the owner): `Recents` moves to Step 8, with its test
-    and mutation, beside `Frecency` and `WithRecents`. Both steps are
-    annotated above. No MADR change.
-  * **Files:** none added.
-* **D7 (2026-10-18): `Panes(w)` would read the workspace off the loop.**
-  A provider searches in the palette's goroutines, and "A Workspace is not
-  safe for concurrent use" (`go doc ./workspace Workspace`): listing the
-  panes, their titles and the hidden ones from there races the loop. The
-  registry is safe from any goroutine, and the when context the picker
-  captures is a map built on the loop, so `FromRegistry` needs nothing.
-  * **Decision** (the owner): an optional capability, `Opener` (`Open(wc
-    when.Context)`), which the engine calls on the loop when the palette
-    opens, for each available provider, before any search; `Panes` records
-    the panes there. [0008-MADR-command-palette.md](0008-MADR-command-palette.md)
-    gains A8. A test and a mutation are added above.
-  * **Files:** `palette/engine.go` and `palette/provider.go`, already
-    under this step's `palette/`.
+* **Found,** before any code of this step: Step 7 lists
+  `Recents(f *Frecency, inner Provider)` (MADR §5), and `Frecency`,
+  `NewFrecency` and `WithRecents` are Step 8's (MADR §6, A3 item 10), so
+  `Recents` could not be written here.
+* **Resolutions offered:** move `Recents` to Step 8 with its tests
+  (recommended); or pull `Frecency` into Step 7.
+* **Chosen by the owner,** 2026-10-25: "Move Recents to Step 8
+  (Recommended)". Steps 7 and 8 are annotated; no decision changes.
 
-* **D8 (2026-10-18): the registry does not ask its gate about a
-  destructive command from the palette.** The step's test expected "a
-  `Destructive` command goes through the registry's gate". 0006's policy
-  asks the gate only about "a mutating command from an agent, and a
-  destructive one from an agent or the shell" (`command/gate.go:78-89`);
-  from `OriginPalette`, `data.remove` ran with `Err: nil`, and the gate was
-  not asked. The palette does go through `Dispatch`, as MADR §5 requires
-  ("confirmation policy stays in the registry"); the test line was wrong
-  about the policy's answer.
-  * **Decision** (the owner, "resolution 1"): the test checks that a
-    destructive command from the palette runs under the registry's policy:
-    through `Dispatch`, with `OriginPalette` in its `ResultMsg` and the
-    registry's auditor recording it, and without the gate, as the policy
-    decides. A mutation that runs the handler outside `Dispatch` must fail
-    it. The test line above is annotated. No MADR change: the policy is
-    0006's, and §5 holds.
-  * **Files:** none added.
+#### Deviation D2, 2026-10-25: the registry asks its gate only for the agent and the shell
 
-#### Details within the step
+* **Found,** when `TestRegistryRun` first ran: the test this step lists,
+  "a `Destructive` command goes through the registry's gate", expected the
+  gate to be asked. The registry's policy asks it before a destructive
+  command only from the agent or the command line
+  (`command/gate.go:78-89`, 0006-MADR A4); from the palette, as from a
+  key, a person is at the keyboard, and it runs unasked. The test item was
+  written against a wrong expectation; the code is as 0006 decided.
+* **Resolutions offered:** test that the registry decides: the hit
+  reaches `Dispatch` with `OriginPalette` and runs unasked, while the same
+  command from the agent is put to the gate (recommended); or change the
+  registry's policy to ask from the palette, which changes 0006-MADR A4
+  and needs its own amendment.
+* **Chosen by the owner,** 2026-10-25: "Test the registry decides
+  (Recommended)". The test item is annotated; no decision changes.
 
-* **`SelectedMsg` on every accept.** MADR §6 has accept emit
-  `SelectedMsg{Hit}` and batch `Hit.Run`; Step 6 did not send it yet.
-  This step adds it, in both modes.
-* **`WithMaxFiles`'s row** is a disabled hit that sorts after every other,
-  so it is drawn muted, with its reason, and never runs.
-* **Completion mode opens below the cursor** by default, with the
-  workspace's `BelowCursor` anchor, "as a completion pop-up is".
+#### Deviation D3, 2026-10-25: one Windows test run failed, and did not fail again
+
+* **Found,** in the step's last gates: on `remote windows`, `lc-all-c`
+  (`go test -count=1 ./...` with `LC_ALL=C`) exited 1 after 173 s, where
+  every other run of it took 98 to 100 s. The gate quotes only its
+  output's last lines, which name every package from `layout` on as `ok`
+  and end `FAIL`; the failing package sorts before `layout`, so it is not
+  `palette`, the one package this step changes. The host removes the
+  gates' outputs after a run, so the full output was gone. It was run
+  again three times with its output kept: alone, and twice after `race`
+  and `shuffle` as in the failed run. All three passed, as did `race` and
+  `shuffle` each time.
+* **Resolutions offered:** record the failure as unreproduced and make the
+  tooling name the test when one fails (recommended): amend
+  `0018-PLAN-python-verification-tools.md` so that a failing test gate
+  also quotes its `--- FAIL`, `FAIL` and `panic` lines; or run
+  `go test -count=20` with `LC_ALL=C` on Windows over the packages before
+  `layout` until it fails or the 20 runs pass. Passing the step on a green
+  rerun was not offered.
+* **Chosen by the owner,** 2026-10-25: "Record it, fix the tool
+  (Recommended)". The tooling change is 0018's, under its own approval;
+  until it lands the cause is open. No decision of this pair changes.
+* **The tool, 2026-10-25:** 0018-MADR A3 is accepted, and
+  `0018-PLAN-python-verification-tools.md` Step 8 makes a failing gate
+  quote its `--- FAIL`, `FAIL`, `panic:` and position lines ahead of its
+  tail; a test planted in `command` was named that way on macOS and
+  Windows. D3's failure has not come back, so its cause is still open.
 
 #### What was built
 
-* **`palette/provider.go`, `palette/engine.go`** (D7): `Opener`; `begin`
-  calls each available provider's `Open` on the loop, before any search.
-  An `Open` that panics fails the provider for the opening, as a When
-  that does not parse does.
-* **`palette/providers.go`:**
-  * `FromRegistry(reg)`: `reg.Available(in.WhenContext,
-    command.SurfacePalette)`, from the provider's goroutine (the registry
-    is safe from any); each command matched by its title, "Category:
-    Title", slash name and aliases, keeping the best score; a hit with
-    `Text` "Category: Title", `Help` the description, `Command`, `Danger`
-    and `Params`; `Run` calls `reg.Dispatch` with `OriginPalette` and the
-    when context of the opening. A command whose `Params` fails is left
-    out; `Register` compiles every schema, so a registered one cannot.
-    `FromRegistry` is not a `Discoverer`: an empty query lists no
-    commands until Step 8's recents.
-  * `Static(name, items)` with `Item` (`ID`, `Text`, `Help`, `Hint`,
-    `Run`), a `Discoverer` listing every item for an empty query.
-  * `Panes(w)`, an `Opener` and a `Discoverer`: `Open` records the focus
-    ring's panes, then the hidden ones the when context names (the ring
-    leaves them out), by title or ID, in an `atomic.Pointer` the searches
-    read; `Run` toggles a pane the user hid, then focuses it.
-* **`palette/files.go`:** `Walker`, `WalkerFunc`, `PathFilter`,
-  `PathFilterFunc`, `FSWalker(fsys, skip)` over `fs.WalkDir`; `Files(walk,
-  opts...)` with `FileOption`, `WithIndexAbove` (default
-  `DefaultIndexAbove`, 5000) and `WithMaxFiles` (default
-  `DefaultMaxFiles`, 200 000). `Start` walks once per opening and builds a
-  `fuzzy.Index` above the threshold; `Search` scores the index's
-  candidates, or every path, checking the context every 256; at the limit
-  it ends with the disabled row "Only the first N files are searched".
-* **`palette/options.go`, `palette/picker.go`:** `WithoutInput()`,
-  `DefaultCompletionID`; a picker without input opens non-modal, under
-  "completion" and below the cursor unless `WithID` or `WithAnchor` say
-  otherwise, draws no input row and has no cursor. `SetQuery(q)` searches
-  for q. `SelectedMsg{ID, Hit, Args}` is sent on every accept. The
-  `overlay:completion` bindings join `DefaultRules`.
-* **`docs/glossary.md`:** `Opener`, and `Item`, `Walker`, `WalkerFunc`,
-  `PathFilter`, `PathFilterFunc`, `FileOption`, `SelectedMsg`, checked
-  first with `tools.verify names`: "8 planned name(s), clean".
+* `palette/registry.go`: `FromRegistry(reg)`, the provider "commands",
+  under the prefix `>`. A command `Available` on `SurfacePalette`, under
+  the when values at open, matches by its title, "Category: Title", its
+  slash name or an alias, keeping the best score, and is drawn as
+  "Category: Title". Its hit carries the command's ID, `Command`,
+  `Danger`, description and `command.Params`; its `Run` calls
+  `commandtea.Dispatch` with `Origin: command.OriginPalette` and the when
+  values it was found under. An empty query lists every such command.
+* `palette/static.go`: `Static(name, items)` and `Item` (`ID`, `Text`,
+  `Help`, `Hint`, `Run func() tea.Cmd`); an empty query lists the items in
+  their order.
+* `palette/panes.go`: `Panes(w)`, the provider "panes": the focus ring's
+  panes by title, then the hidden; accepting one focuses it, and a hidden
+  one is shown first.
+* `palette/files.go`: `Files(walk, opts...)`, the provider "files", under
+  `@`, with a 30 ms debounce; `Walker`, `WalkerFunc`, `FSWalker(fsys,
+  skip)`, `PathFilter`, `PathFilterFunc`; `FileOption` with
+  `WithIndexAbove` (`DefaultIndexAbove`, 5000) and `WithMaxFiles`
+  (`DefaultMaxFiles`, 200 000). `Start` walks once per opening, stopping
+  at the limit, and builds a `fuzzy.Index` above the threshold; a search
+  ranks a path by crush's tiers on its last element, as grades: the
+  element or its stem equal to the query (`exact`), the element starting
+  with it (`prefix`), a whole element of the path equal to it
+  (`boundary`), the rest (`subsequence`), each by the matcher's value. A
+  stopped walk adds one muted row saying so.
+* `palette/picker.go`, `palette/options.go`, `palette/keys.go` and
+  `palette/view.go`: `WithoutInput()`, `SetQuery(q) tea.Msg`,
+  `SelectedMsg{ID, Hit}`, and `DefaultRules`' `overlay:completion`
+  bindings. A picker `WithoutInput` opens non-modal, as `completion`
+  under the focused pane's cursor, 48 × 10, with no input row; esc closes
+  it.
+* `palette/doc.go` describes the built-in providers and completion mode.
+* **Choices made within MADR §5, §6 and A3.** None changes a decision:
+  1. The built-in providers read what they need on the event loop when
+     the picker opens, through an unexported hook `Open` calls before any
+     search: `FromRegistry` the when values, which `Discover` is not
+     given, and `Panes` the workspace, which only the loop may read.
+  2. Every accept sends `SelectedMsg`, a picker's beside the hit's `Run`
+     (MADR §6); a completion pop-up's runs nothing, so the pane uses the
+     hit (A3 item 6).
+  3. The providers' names are "commands", "panes" and "files"; their hit
+     IDs are the command's ID, `pane:<id>` and `file:<path>`. A path hit
+     has no `Run`: `SelectedMsg` carries it.
+  4. A command whose schema does not compile has no `Params` here; Step
+     8's argument stage asks `command.Params` again, and reports it.
+  5. `FSWalker` passes over a directory it cannot read, and fails only
+     when the root cannot be read.
+  6. `DefaultIndexAbove` and `DefaultMaxFiles` are exported, as
+     `DefaultLimit` is.
+* **Tests** (`palette/providers_test.go`): `TestFromRegistry` (alias,
+  slash name and "Category: Title" matches, the best kept; a command whose
+  when fails at open, and one offered on keys alone, left out; `Danger`
+  and `Params` carried); `TestRegistryRun` (a `ResultMsg` with
+  `OriginPalette` and the when values; a prompt's `PromptMsg`; the
+  registry's policy deciding, D2); `TestRegistryDiscover` (`>` lists what
+  `Available` gives at open); `TestStatic`; `TestPanes` (focus, and a
+  hidden pane shown and focused); `TestFiles` (`PathFilter`, the tiers,
+  the index above the threshold and the full scan below with the same best
+  hits, `WithMaxFiles` and its row); `TestFilesInPicker` (`@`, the
+  debounce); `TestCompletion` (non-modal; other keys reach the focused
+  editor; no input row; `SetQuery`; down, enter and tab in
+  `overlay:completion`; `SelectedMsg`, nothing run, closed; the editor's
+  own enter shadowed only while it is open; esc closes);
+  `TestSelectedMsg`. Every Step 6 test passes; their harness in
+  `palette/picker_test.go` gains `newProgOn`, a workspace of the test's
+  own layout, and their bodies are unchanged. `go test -race -count=50
+  ./palette/` is clean.
+* **Mutations,** through `python3 -m tools.verify mutate` on scratch
+  copies, 22 killed of 22, the PLAN's five first:
 
-#### Tests
+  | Mutation | Killed by |
+  | :--- | :--- |
+  | `FromRegistry` ignores `when` | `TestFromRegistry`: `format: [edit.only]; want none` |
+  | `FromRegistry` dispatches with `OriginKey` | `TestRegistryRun`: the `ResultMsg`'s request has `Origin:key` |
+  | `FSWalker` ignores the `PathFilter` | `TestFiles`: walked `vendor/x/main.go` and `node_modules/pkg/index.js` |
+  | completion mode is modal | `TestCompletion`: "the completion pop-up is modal" |
+  | `WithMaxFiles` is ignored | `TestFiles`: `WithMaxFiles(2) walked 7, stopped false` |
+  | the index is never built | `TestFiles`: `above 3: false` |
+  | a base name or stem equal to the query is not exact | `TestFiles`: `main.go graded prefix, true; want exact` |
+  | a whole path element is not a tier | `TestFiles`: `internal/main/run.go graded subsequence, true; want boundary` |
+  | `FromRegistry` matches the title alone | `TestFromRegistry`: `o: …` best `Grade:prefix`, want exact by its alias |
+  | `FromRegistry`'s `Discover` ignores when and surfaces | `TestRegistryDiscover`: `> lists [… "edit.only" … "key.only" …]` |
+  | `Open` does not tell the providers it opened | `TestRegistryDiscover`: `> lists []`; `TestPanes`: `the panes are []` |
+  | a completion pop-up runs its hit | `TestCompletion`: `enter: ran ["b1"]` |
+  | `SetQuery` is ignored | `TestCompletion`: `SetQuery(c): rows ["a1" "b1" "c1" "d1"]` |
+  | accepting sends no `SelectedMsg` | `TestCompletion`: `enter sent []`; `TestSelectedMsg`: `SelectedMsg []` |
+  | `overlay:completion` lacks `down` | `TestCompletion`: `down: selection 0; want 1` |
+  | a hidden pane is focused without being shown | `TestPanes`: `focus "side", hidden [logs]` |
+  | `Static`'s empty query reverses its order | `TestStatic`: `["High contrast" "Light theme" "Dark theme"]` |
+  | a stopped walk adds no limit row | `TestFiles`: `past the limit: []` |
+  | `Files` owns no prefix | `TestFilesInPicker`: `@main: rows []` |
+  | `Files` has no debounce | `TestFilesInPicker`: `before the debounce ends: rows ["main.go" "cmd/main.go" …]` |
+  | a completion pop-up draws an input row | `TestCompletion`: `the pop-up's first line is ">  …"; want its first row, with no input` |
+  | `Panes` leaves out the hidden panes | `TestPanes`: `the panes are ["Session" "Metrics"]` |
 
-`palette/providers_test.go`: `TestFromRegistry` (when, surface, slash
-name, alias, "Category: Title", danger and parameters),
-`TestFromRegistryRuns` (`ResultMsg` with `OriginPalette`, `PromptMsg`,
-and D8's destructive case with the auditor's record and no gate),
-`TestFSWalker`, `TestFiles` (ranking, the index above its threshold and
-not at or below it, the limit's row), `TestOpener`, `TestPanes` and
-`TestCompletion`. Three first-run failures were the tests' or my
-assumptions', not the code's: the destructive command had a required
-argument, so the registry refused it before the gate (made optional);
-`Panes` listed only the focus ring, which leaves hidden panes out (now
-fixed in the provider, from the when context); and the completion check
-looked for the prompt glyph, which in ASCII is also the selection marker.
-
-#### Fixed within the step
-
-The first full gate run failed `modernize` (two `go fix` suggestions in
-the test file, applied) and `release-check`'s golangci-lint: errcheck on
-`params, _ := command.Params(c)`, now checked and the command left out on
-an error; and gocritic's `initClause` on `if n++; …`. The mutations and
-every gate ran again on the fixed code.
-
-#### Mutations
-
-Through `python3 -m tools.verify mutate`, each on a copy: "mutate: 11
-killed, 0 survived, 0 errors". The plan's five come first. "SetQuery is
-ignored" survived its first run: the test's query matched all three items,
-as the empty query lists them; the test now asks for one item, and the
-mutation is killed.
-
-| Mutation | Killed by |
-| :--- | :--- |
-| `FromRegistry` ignores `when` | `TestFromRegistry`: `with no remote, push gives ["Push"]; want nothing` |
-| `FromRegistry` dispatches with `OriginKey` | `TestFromRegistryRuns`: the results' `Origin:key`, and the audit's |
-| `FSWalker` ignores `PathFilter` | `TestFSWalker`: the walk gave `node_modules/x/file.js` |
-| completion mode is modal | `TestCompletion`: "the completion pop-up is modal", "a typed key did not reach the edited pane" |
-| `WithMaxFiles` is ignored | `TestFiles`: "two files at most give" four, with no limit row |
-| D7: the engine does not call `Open` | `TestOpener`: "begin opened it 0 times; want once, at once"; `TestPanes`: "the panes are []" |
-| D8: `FromRegistry` runs the handler itself, not through `Dispatch` | `TestFromRegistryRuns`: no `ResultMsg`, no `PromptMsg`, "the registry audited []" |
-| the index threshold is ignored | `TestFiles`: "4 paths above 2: indexed false" |
-| accept sends no `SelectedMsg` | `TestCompletion`: "down, tab sent []" |
-| `SetQuery` is ignored | `TestCompletion`: `SetQuery(cmd02) found ["cmd01" "cmd02" "cmd03"]; want [cmd02]` |
-| `Panes` does not show a hidden pane | `TestPanes`: `choosing the hidden pane left focus on "main", hidden true` |
-
-#### Gates
-
-* **The Windows host,** through `python3 -m tools.verify gates --label
-  p8s7b` over the step's files, the default list: "gates: 19 passed, 0
-  failed, 0 skipped in 654s"; `release-check` "251 file(s) clean in 1
-  module(s)" (351s), `race` 87s, `shuffle` 97s, `lc-all-c` 49s, `vuln` "No
-  vulnerabilities found". `apicheck` alone: "against v0.12.0, 0
-  incompatible change(s)". `internal/conformance` passed alone first, and
-  inside `release-check`.
-* **The macOS host, the Linux host and the identifier scan: not yet
-  run,** as at Steps 5 and 6. The step's diff was read for hostnames,
-  account names and real-machine paths, and holds none; that is a
-  reading, not the tool's scan.
+* **Names:** `python3 -m tools.verify names` over `Item`, `Walker`,
+  `WalkerFunc`, `PathFilter`, `PathFilterFunc`, `FileOption` and
+  `SelectedMsg`: "7 planned name(s), clean". `docs/glossary.md` gains
+  their rows.
+* **Gates:** `python3 -m tools.verify gates` over the step's 11 Go files
+  and 3 records.
+  * macOS: 19 passed, 0 failed: `gofmt`, `modernize`, the cross vets for
+    freebsd/amd64, openbsd/amd64 and linux/386, `race`, `shuffle`,
+    `lc-all-c`, `vuln` ("No vulnerabilities found"), `release-check`
+    ("319 file(s) clean in 1 module(s)", the tracked files), `shellcheck`,
+    `markdownlint` ("0 issues"), `actionlint`, the five script tests
+    (29, 19, 27, 23 and 17 passed, 0 failed) and the tools' 62 tests. The
+    run before it failed `modernize`: `go fix` wanted `strings.Cut` for a
+    `strings.Split(…)[0]` in `TestCompletion`; it was changed, mutation
+    7.21 was run again and killed, and `make modernize` is clean.
+  * `remote linux`: 18 passed, 0 failed, 1 skipped (`gofmt`, which is
+    given no files there); `release-check` "324 file(s) clean in 1
+    module(s)", the step's untracked files included.
+  * `remote windows`: 17 passed, 1 failed (`lc-all-c`), 1 skipped
+    (`gofmt`); `release-check` "324 file(s) clean". The failure did not
+    come back in three reruns with their output kept (D3).
+  * `make lint` reports "0 issues" for `GOOS=linux`, `darwin` and
+    `windows`, after the `errcheck`, shadow, `gocritic` and `gofmt`
+    findings in this step's files were fixed. The identifier scan of the
+    change and the untracked files is clean.
+* **Not done here, by the PLAN:** `Recents`, with `Frecency` and
+  `WithRecents`, is Step 8's (D1); so is the argument stage, so a command
+  hit's `Run` is given `nil` arguments, and one with a required argument
+  is refused by the registry until then.
 
 ### Step 8: arguments and recents
 
-*2026-10-18.* The owner committed Step 7 as `e96122c`, and chose the
-recommended resolution of D9 ("resolution 1, proceed").
-
-#### Deviations
-
-* **D9 (2026-10-18): an error from `Params` cannot reach the picker.** The
-  step tested that "a `Params` error" falls through to `SelectedMsg`, as
-  MADR A3 item 5 says. Step 7 made `FromRegistry` leave such a command
-  out instead, recorded in its execution record but not raised as a
-  departure; and in a scratch clone of `e96122c`, a command whose schema
-  has `"type": 7` fails `Params` and `Register` with the same error, so no
-  registered command, and no hit, can carry one.
-  * **Decision** (the owner): A3 item 5 is corrected by MADR A9; the
-    fall-through keeps the parameters the stage does not prompt for, with
-    its test and the mutation "an `object` parameter is prompted for", and
-    the `Params` error's part of the test line is struck. Both lines are
-    annotated above.
-  * **Files:** none added.
+*2026-10-25.* The owner approved this step ("committed, proceed"), after
+`7303467`. No deviation.
 
 #### What was built
 
-* **`palette/frecency.go`:** `Frecency`, `NewFrecency`, `FrecencyOption`,
-  `WithHalfLife` (default `DefaultHalfLife`, seven days) and
-  `WithMaxEntries` (default `DefaultMaxEntries`, 500); `Record`, `Score`,
-  `WriteTo`, `ReadFrom`; `ErrRecentsVersion`, wrapped with the version as
-  `layout.ErrStateVersion` is; `MaxRecentsBytes` (1 MiB) and `MaxRecentsID`
-  (1024). Each use adds 1, and a score halves each half-life, decayed when
-  read; past the limit the lowest score goes, then the oldest, then the
-  greatest ID. A mutex guards it: the loop records while a provider reads.
-  The format is `{"version":1,"entries":[{"id","score","at"}]}`, by ID,
-  written with `json.Deterministic` and read with `RejectUnknownMembers`;
-  a read also refuses an empty or duplicate ID and a negative or
-  non-finite score, and leaves the scores as they were on any error.
-* **`palette/recents.go`:** `Recents(f, inner)` (D6). A typed query's
-  hits are boosted by `min(4, round(score))`, within their grade, the
-  bound `fuzzy` documents for its own boost. For an empty query it lists
-  inner's hits with a score, the highest first, through inner's
-  `Discover`, or its `Search` with an empty query in the when context its
-  `Open` recorded (MADR A8); it passes on inner's `Open`, `Start`, `Stop`,
-  prefix and debounce.
-* **`palette/args.go`, `palette/picker.go`:** the argument stage. A hit
-  whose parameters, Hidden ones left out, are all a `string`, `integer`,
-  `number` or `boolean`, or have an `Enum`, is prompted for in order; one
-  with any other, such as an `array`, goes to the program with
-  `SelectedMsg` and no arguments, and does not run (A3 item 5, A9).
-  While prompting, the input's placeholder is the parameter's
-  `Placeholder` or name, a `Secret` echoes the `Mask` glyph, an enum or a
-  boolean is chosen from the same fuzzy list, and the help line shows the
-  description, or why a value was refused, and "name (k of n)". An empty
-  value takes `Default`, is refused when `Required`, or is left out; an
-  integer or a number is parsed and held to `Min` and `Max`. The values
-  are one JSON object, encoded with `json.Deterministic`.
-* **`WithRecents(f)`** (D4): the picker records the ID of each hit it
-  runs or hands to the program, never a value.
-* **`docs/glossary.md`:** `Frecency`, `FrecencyOption`, checked first
-  with `tools.verify names`: "2 planned name(s), clean".
+* `palette/args.go` and `palette/picker.go`: the argument stage. A hit
+  whose `Params` hold a parameter to ask for opens it in the same overlay
+  on accept. It asks for each `string`, `integer`, `number` and `boolean`
+  parameter, and each with an `Enum`, in the schema's order, skipping the
+  `Hidden`. The prompt names the parameter; a boolean or an enum is
+  chosen from the fuzzy list, which starts on the default. An empty value
+  is the `Default`, or nothing when the parameter is not `Required`, and a
+  required one without a default is refused; an integer that does not
+  parse, a number that is not finite, and either outside `Min` and `Max`,
+  are refused; each refusal names the parameter and its reason in the
+  help line, in the error style. A `Secret` value is drawn with the `Mask`
+  glyph. After the last, the hit's `Run` gets the values as one JSON
+  object, in the order asked, encoded with `encoding/json/v2`. A hit with
+  an `array` or `object` parameter, or any other the stage cannot ask for,
+  sends `SelectedMsg` and runs nothing.
+* `palette/registry.go`: a command whose parameters `command.Params`
+  cannot read gives a hit with no `Params` and no `Run`, so accepting it
+  sends `SelectedMsg` and runs nothing (MADR A3 item 5).
+* `palette/recents.go`: `Frecency`, `NewFrecency`, `FrecencyOption`
+  (`WithHalfLife`, default `DefaultHalfLife`, 7 days; `WithMaxEntries`,
+  default `DefaultMaxEntries`, 500), `Record`, `Score`, `WriteTo`,
+  `ReadFrom` and `ErrRecentsVersion`; `Recents(f, inner)`; and
+  `WithRecents(f)`, in `palette/options.go`, with which a picker records
+  the ID of each hit it accepts. Each use adds 1, halved every half-life,
+  worked out when read; the store keeps the best entries past its maximum.
+  The stored form is 0008-MADR §6's
+  `{"version":1,"entries":[{"id":…,"score":…,"at":…}]}`. `ReadFrom` reads
+  at most 1 MiB, decodes with `RejectUnknownMembers`, refuses another
+  version, wrapped as `ErrRecentsVersion`, an ID over 1024 bytes, and
+  leaves the store unchanged on any error.
+* `palette/view.go`: the stage's prompt, placeholder and help line.
+* `palette/doc.go` describes the stage and the recents.
+* **Choices made within MADR §5, §6 and A3.** None changes a decision:
+  1. Step 7's choice 4 said the stage would ask `command.Params` again
+     for a schema that does not compile; the picker holds a hit, not its
+     command, so it cannot. `FromRegistry` gives such a hit no `Run`, and
+     A3 item 5's fall-through follows. It is not reported: the provider
+     has no logger, and a registered command's schema always compiles.
+  2. A boolean is chosen from "true" and "false", as an enum is.
+  3. The stage checks a value's type, `Required`, `Default`, `Min` and
+     `Max`; the registry checks the rest of the schema, such as a pattern
+     or a length, when it runs the command, and reports through
+     `ResultMsg`.
+  4. A value has no length limit of the picker's: A3 item 10's 256
+     graphemes are the query's.
+  5. The placeholder is the parameter's `Placeholder` or name, with its
+     default unless it is secret; the help line's right side is "argument
+     1 of 3".
+  6. `esc` clears a value, and on an empty one closes the picker,
+     running nothing; there is no step back to an earlier parameter.
+  7. A completion pop-up never opens the stage: its hit is the pane's.
+  8. ~~`Recents` adds 32 to a typed query's hit for each use, two matched
+     characters' worth,~~ and lifts a recent hit above every hit discovered
+     for an empty query; it has `inner`'s name, prefix, debounce, start,
+     stop and the opening hook. *2026-10-25, Step 9's deviation D1:* the 32
+     broke MADR §2's bound, and was not within the MADR; a typed query's
+     boost is now 1 a use, at most 4.
+  9. `Record` keeps no empty ID or one over 1024 bytes; `WriteTo` writes
+     the best scored first, with the stored scores and times, in UTC;
+     `ReadFrom` also refuses an empty or repeated ID and a score not above
+     0, and keeps the best past the maximum.
+  10. `DefaultHalfLife` and `DefaultMaxEntries` are exported, as Step 7's
+      defaults are.
+* **Tests:** `palette/args_test.go`: `TestArgumentStage` (the order;
+  `Required`; a word, and values below `Min` and above `Max`, each refused
+  with its reason; the default; a boolean and an enum from their lists,
+  the enum's starting on its default; a hidden parameter skipped; the
+  secret masked; the JSON object the picker runs the hit with, and the
+  command run through the registry; no secret in the recents or the log);
+  `TestArgumentsFallThrough` (an array, an array with enum items, a schema
+  that cannot be read, all parameters hidden, a completion pop-up);
+  `TestArgumentChoices` (filtering, tab, no match refused, esc);
+  `TestArgumentsGolden`, three frames, a list on its default, a secret as
+  typed and a refusal, 24 goldens across the matrix, each line within its
+  width and none holding the secret. `palette/recents_test.go`:
+  `TestFrecencyDecays` under synctest's clock, `TestFrecencyMaxEntries`,
+  `TestRecents` (an empty query's order, a typed one's boost within its
+  grade, a better grade kept first after 51 uses, `inner`'s prefix and
+  opening), `TestFrecencyJSON` (an exact round trip; nine inputs refused;
+  `errors.Is(err, ErrRecentsVersion)`; the store unchanged; the best kept).
+  `palette/fuzz_test.go`: `FuzzFrecencyRead`, 30 s and 2 183 777 inputs,
+  and `make fuzz FUZZTIME=3s`, "14 packages ran clean". Every Step 6 and 7
+  test passes unchanged; `go test -race ./palette/ ./internal/conformance/`
+  passes.
+* **Mutations,** through `python3 -m tools.verify mutate` on scratch
+  copies, 26 killed of 26, the PLAN's five first. A first run had two
+  kills for the wrong reason: 8.8 did not compile, as removing its line
+  left `fuzzy` unused, and 8.13 failed on the order of the arguments,
+  since the registry fills a missing default itself and encodes them
+  again. 8.8 was rewritten to compile, and `TestArgumentStage` now reads
+  the arguments the picker runs the hit with, before the registry; all 26
+  were run again.
 
-#### Tests
+  | Mutation | Killed by |
+  | :--- | :--- |
+  | the half-life is ignored | `TestFrecencyDecays`: `after one half-life: 1; want 0.5` |
+  | `Required` is not enforced | `TestArgumentStage`: the help line is the next parameter's, `argument 2 of 5` |
+  | an unknown version is accepted | `TestFrecencyJSON`: `no version: read` |
+  | the 1 MiB limit is removed | `TestFrecencyJSON`: `over 1 MiB: read` |
+  | a secret value is drawn unmasked | `TestArgumentStage`: "the secret is drawn"; `TestArgumentsGolden`: the secret frames differ |
+  | `WithMaxEntries` is ignored | `TestFrecencyMaxEntries`: `c kept true; want false` |
+  | `Recents` does not raise a typed query's hit | `TestRecents`: `light: {Grade:subsequence Value:16} boosted, {Grade:subsequence Value:16} plain` |
+  | `Recents` does not put recent hits first for an empty query | `TestRecents`: `an empty query lists [dark high light sepia]` |
+  | a recent hit passes a better grade | `TestRecents`: `light: {Grade:exact Value:80} boosted, {Grade:subsequence Value:16} plain` |
+  | `Recents` drops `inner`'s prefix | `TestRecents`: `Recents over FromRegistry has prefix ""; want >` |
+  | `Recents` does not tell `inner` the picker opened | `TestRecents`: `discovered [], <nil>` |
+  | the picker does not record what it runs | `TestArgumentStage`: `recents: app.deploy scored 0; want 1` |
+  | an empty value does not take the default | `TestArgumentStage`: the picker's object has no `count` |
+  | `Min` is not enforced | `TestArgumentStage`: `count "0"` passes to `argument 3 of 5`; `TestArgumentsGolden`: the refusal frames differ |
+  | `Max` is not enforced | `TestArgumentStage`: `count "12"` passes to `argument 3 of 5` |
+  | a word is taken as an integer | `TestArgumentStage`: `count "x": help "count: at least 1"` |
+  | a hidden parameter is asked for | `TestArgumentStage`: the first frame; `TestArgumentsFallThrough`: `all hidden: ran [], open "palette"` |
+  | an array with enum items is asked for | `TestArgumentsFallThrough`: `ran [], open "palette"` |
+  | a schema that cannot be read keeps its `Run` | `TestArgumentsFallThrough`: `Run set true` |
+  | a list does not start on the default | `TestArgumentStage`: `selection 0; want it on the default, safe`; `TestArgumentsGolden` |
+  | a refusal is not shown | `TestArgumentStage`: `help "where to deploy …"`; `TestArgumentsGolden` |
+  | `ReadFrom` takes a repeated ID | `TestFrecencyJSON`: `a repeated id: read` |
+  | `ReadFrom` takes an ID over 1024 bytes | `TestFrecencyJSON`: `a long id: read` |
+  | `ReadFrom` takes an unknown member | `TestFrecencyJSON`: `an unknown member: read` |
+  | a completion pop-up opens the stage | `TestArgumentsFallThrough`: `SelectedMsg [], stage true, open "completion"` |
+  | a list's values are not filtered | `TestArgumentChoices`: `sl: ["fast" "safe" "slow"]; want slow` |
 
-`palette/args_test.go`: `TestArgumentStage` (order, Hidden skipped,
-Required, Default, a bad integer and one above `Max` refused on the help
-line, the boolean and the enum from the list, the secret masked, the run
-with `{"count":2,"env":"prod","force":false,"target":"web","token":"s3cret"}`,
-`SelectedMsg` with it, and the recents holding the ID and no value),
-`TestFallThrough` and `TestArgumentGolden` (eight frames,
-`picker-argument-secret`, none holding the secret: ASCII draws `******`,
-UTF-8 the `Mask` glyph). `palette/frecency_test.go`: `TestFrecencyDecay`
-(under `synctest`'s clock), `TestFrecencyEvicts`, `TestFrecencyJSON`,
-`FuzzFrecencyRead` (30 s, 3 832 804 executions, clean), `TestRecentsBoost`,
-`TestRecentsEmpty` (through a `Discoverer` and through `FromRegistry`)
-and `TestPickerRecords`. `TestFromRegistryRuns` presses enter once more
-for the destructive command, whose optional parameter the stage now
-prompts for.
+* **Names:** `python3 -m tools.verify names` over `Frecency` and
+  `FrecencyOption`: "2 planned name(s), clean". `docs/glossary.md` gains
+  their row.
+* **Gates:** `python3 -m tools.verify gates` over the step's 10 Go files
+  and 3 records.
+  * macOS: 19 passed, 0 failed, in 530 s: `gofmt`, `modernize`, the cross
+    vets for freebsd/amd64, openbsd/amd64 and linux/386, `race`,
+    `shuffle`, `lc-all-c`, `vuln` ("No vulnerabilities found"),
+    `release-check` ("324 file(s) clean in 1 module(s)", the tracked
+    files, with `apicheck` against `v2.0.0`), `shellcheck`, `markdownlint`
+    ("0 issues"), `actionlint`, the five script tests (29, 19, 27, 23 and
+    17 passed, 0 failed) and the tools' 67 tests.
+  * `remote linux`: 18 passed, 0 failed, 1 skipped (`gofmt`, which is
+    given no files there), in 1060 s; `release-check` "329 file(s) clean
+    in 1 module(s)", the step's five untracked Go files included.
+  * `remote windows`: 18 passed, 0 failed, 1 skipped (`gofmt`), in 1981 s;
+    `release-check` "329 file(s) clean".
+  * `make lint` reports "0 issues" for `GOOS=linux`, `darwin` and
+    `windows`. The identifier scan of the change and the untracked files
+    is clean.
+* **Not done here, by the PLAN:** the guide, the examples, the docs tree,
+  the release `v2.1.0` and the close-out are Step 9's.
 
-#### Mutations
+### Step 9: documentation, the release and the close-out
 
-Through `python3 -m tools.verify mutate`, each on a copy: "mutate: 13
-killed, 0 survived, 0 errors". The plan's five come first. One mutation,
-"a duplicate ID is read", was first written so that it did not compile
-(it left a variable unused), which the tool counts as killed; it was
-rewritten to compile, and is killed by the test.
+*2026-10-25.* The owner approved this step ("committed, proceed"), after
+Step 8's `d0815db`. One deviation, D1, below.
 
-| Mutation | Killed by |
-| :--- | :--- |
-| the half-life is ignored | `TestFrecencyDecay`: "a half-life later it scores 1; want 0.5" |
-| `Required` is not enforced | `TestArgumentStage`: step 0's help line is "count (2 of 5)", want "target is required" |
-| an unknown version is accepted | `TestFrecencyJSON`: "version 2: <nil>; want ErrRecentsVersion" |
-| the 1 MiB limit is removed | `TestFrecencyJSON`: "over 1 MiB: read with no error" |
-| a secret value is drawn unmasked | `TestArgumentStage`: `the secret is drawn as "> s3cret …"`; `TestArgumentGolden`: "a frame holds the secret" |
-| D4: accept does not record | `TestPickerRecords`: "recorded chosen 0, passed 0, off 0; want 1, 0, 0" |
-| D6: the boost is unbounded | `TestRecentsBoost`: `the order is ["prefix" "near" "clear" …]` |
-| D9: an object parameter is prompted for | `TestFallThrough`: "an array parameter ran [], sent [], left [palette]" |
-| a value outside `Min` and `Max` is taken | `TestArgumentStage`: step 3, want "count must be at most 5" |
-| a hidden parameter is prompted for | `TestArgumentStage`: "target (1 of 6)", want 1 of 5 |
-| a duplicate ID is read | `TestFrecencyJSON`: "duplicate: read with no error" |
-| eviction keeps the lowest | `TestFrecencyEvicts`: "newest 0; want the oldest gone" |
-| `Recents` lists nothing for an empty query | `TestRecentsEmpty`: "through a Discoverer the empty query lists []" |
+#### Deviation D1, 2026-10-25: `Recents`' boost broke MADR §2's bound
 
-#### Gates
+* **Found,** before any of this step's files, while reading `fuzzy`'s API
+  for `ExampleMatcher_Rank`: MADR §2 bounds a recency boost by "one
+  consecutive-match bonus, so recency breaks near-ties without overturning
+  a better match", and `fuzzy/rank.go` keeps it (`maxBoost =
+  bonusConsecutive`, 4). Step 8's `palette/recents.go` (`d0815db`) added
+  32 a use to a typed query's hit, up to `1 << 28`, so a hit used a few
+  times passed a clearly better match of its grade; the grades held. Step
+  8's choice 8 called it within the MADR, and `TestRecents` checked only
+  that a boost raised a value within its grade.
+* **Resolutions offered:** bound the boost as §2 says (recommended); or
+  amend the MADR, as A7, to let the palette's recents outrank a better
+  match of the same grade.
+* **Chosen by the owner,** 2026-10-25: "Bound it as §2 says
+  (Recommended)". No decision changes: the code now does what §2 decided.
+  Step 8's choice 8 is annotated. This step's scope gains
+  `palette/recents.go` and `palette/recents_test.go`.
+* **Done:** `boost` is a use's score, rounded, at most `maxRecentBoost`,
+  4, fuzzy's bound; for an empty query the recents are ordered among
+  themselves by `order`, their scores in thousandths, still above every
+  other hit. `TestRecents` adds a fixture of one grade, "tm": "Tab
+  manager" 57, "Text mode" 56, "Terminal mode" 52. Two uses of "Text
+  mode" win the near-tie; fifty of "Terminal mode" do not pass the lead
+  of five. Mutations on scratch copies, 3 killed of 3:
+  * the bound removed, as Step 8 had it: `tm with recents: [term text
+    tab]; want text tab term`;
+  * no boost for a typed query: `light: {Grade:subsequence Value:16}
+    boosted, {Grade:subsequence Value:16} plain`;
+  * the recents' order for an empty query ignoring their scores: `an
+    empty query lists [dark light high sepia]`.
 
-* **The Windows host,** through `python3 -m tools.verify gates --label
-  p8s8` over the step's files, the default list, on the first run: "gates:
-  19 passed, 0 failed, 0 skipped in 598s"; `release-check` "254 file(s)
-  clean in 1 module(s)" (272s), `race` 91s, `shuffle` 113s, `lc-all-c`
-  52s, `vuln` "No vulnerabilities found". `apicheck` alone: "against
-  v0.12.0, 0 incompatible change(s)". `internal/conformance` passed alone
-  first, and inside `release-check`.
-* **The macOS host, the Linux host and the identifier scan: not yet
-  run,** as at Steps 5 to 7. The step's diff was read for hostnames,
-  account names and real-machine paths, and holds none; that is a
-  reading, not the tool's scan.
+#### Up to the push
 
-### Step 8a: the library practices in `palette` and `fuzzy`
+* **The API, listed:** apidiff, at the Makefile's pin, over `v2.0.0` with
+  compatible changes included, gives two additions and nothing else:
+  "./workspace.OverlayClosedMsg: added" and "package
+  github.com/maccavelli/go-tui-lib/v2/palette: added". `make apicheck`:
+  "against v2.0.0, 0 incompatible change(s)"; `scripts/apicheck.allow`
+  is empty. The one change in behaviour is A6's: an overlay's pane is sent
+  `OverlayClosedMsg` when it closes.
+* **The guide,** `docs/guides/command-palette.md`: opening the palette,
+  with `DefaultRules` beside `workspace.DefaultRules` in one keymap and
+  `OpenCommand` in the registry; the built-in providers and `Availability`;
+  prefixes and `?`; writing a provider, with its optional capabilities and
+  what closing does; the argument stage; persisting the recents with
+  `WriteTo` and `ReadFrom`, which the program opens and writes; the file
+  provider over the program's `fs.FS`; completion pop-ups, their ID and
+  `overlay:` bindings; what `CommandConsumer` lets any pane do; and
+  ranking. Its claims were read against the code: `FSWalker` skips a
+  skipped directory's whole tree; anything that is not the workspace's own
+  message reaches every pane and open overlay
+  (`(*Workspace).Update`'s documentation), so every open picker takes a
+  `SetQuery`, and the guide names `SendOverlay` for one.
+* **Examples,** compiled and run by `go test`: `ExamplePicker`
+  (`palette/example_test.go`), a picker over three themes, typed into,
+  moved and accepted, its output the drawn rows and the theme run; and
+  `ExampleMatcher_Rank` (`fuzzy/example_test.go`), six paths ranked for
+  "main", one of each grade and one left out.
+* **The docs tree:**
+  * `docs/architecture.md`: `palette` in the package list with its
+    imports, from `go list`, and in the table; `OverlayClosedMsg` in
+    `workspace`'s row; "Imports point downward" gains `palette`; the
+    directory list gains `palette/`; "What is not here" no longer lists
+    the palette, and keeps a which-key panel and issue #8's line-mode
+    picker;
+  * `docs/guides/building-workspaces.md`: `CommandConsumer` among the
+    optional interfaces; `Theme()`, `WidthMethod()` and `Bindings()`
+    for a pane that draws as the workspace does; how a matched command is
+    offered before it becomes a `RequestMsg`; `Close` and
+    `OverlayClosedMsg` under "Overlays";
+  * `docs/glossary.md`: 0008 is built, `fuzzy` in `v1.13.0` and `palette`
+    in `v2.1.0`; A5.2's rename of `Input` to `Search`. Steps 6 to 8
+    entered the palette's names;
+  * `docs/guides/migrating.md`: "Migrating to `v2.1.0`", with *Changed*
+    and *Added*;
+  * `README.md`: the current release is `v2.1.0`, a Status bullet for the
+    palette, and an "I want to" row; `docs/README.md`: seven "I want to"
+    rows for the guide, in place of "see the planned command palette".
+* **Checks on the docs:** `markdownlint` "0 issues"; `python3
+  scripts/go-examples.py --check-guide` "10 excerpt(s) checked", clean;
+  a scratch link check over the seven documents edited found every file
+  and anchor but one false hit, Go code in a code block, after it was seen
+  to report a planted bad anchor; a scan of the tracked Markdown and Go
+  files outside the records for the palette as planned and its old names
+  finds only the glossary's history of the renames.
+* **Release notes, `v2.1.0`,** for the owner's release:
 
-*2026-10-19.* The owner committed Step 8 as `221ba62`, then
-[0019-MADR-go-library-api-practices.md](0019-MADR-go-library-api-practices.md)
-as proposed (`879d41e`), and accepted it.
+  > **`v2.1.0`** adds the command palette, and removes or retypes
+  > nothing: a program on `v2.0.0` builds unchanged.
+  >
+  > *Added*
+  >
+  > * `palette`: find and run anything from one overlay of a workspace.
+  >   Providers search off the event loop and stream their hits back,
+  >   ranked by `fuzzy`. Built in: the registry's commands (`>`), with
+  >   their keys and danger, run through the registry with
+  >   `command.OriginPalette`; the panes; files from an `fs.FS` the
+  >   program gives (`@`); and a program's own items. A command's
+  >   arguments are asked for in the overlay before it runs. `Frecency`
+  >   and `Recents` put recently used items first, kept between runs as
+  >   versioned JSON. A picker `WithoutInput` is an editor's `@` or `/`
+  >   completion pop-up. Its keys are commands in the program's one
+  >   keymap, `palette.DefaultRules()`, run in the order they were
+  >   pressed.
+  > * `workspace.OverlayClosedMsg`.
+  >
+  > *Changed*
+  >
+  > * An overlay's pane is sent `workspace.OverlayClosedMsg` whenever the
+  >   workspace closes it.
+  >
+  > [The command palette guide](../guides/command-palette.md) and
+  > [the migration guide](../guides/migrating.md#migrating-to-v210).
+  > Records: `0008-MADR-command-palette.md` (§1 to §8, A1 to A6).
 
-#### Deviations
+  *Corrected 2026-10-30 by
+  [0022-PLAN-align-docs-ci-and-disclosure-gates.md](0022-PLAN-align-docs-ci-and-disclosure-gates.md)
+  deviation D1: the quote's links are made relative to this record, as
+  the records check requires. The published release body is
+  unchanged.*
+* **The disclosure guard** over the 11 commits ahead of `origin/main`
+  (`02a7879` to `d0815db`, against `2ecc8bb`) passed, exit 0, with no
+  finding, and `main` is not behind `origin/main`. It runs again over this
+  step's commit before the push.
+* **Gates:** `python3 -m tools.verify gates` over the step's 4 Go files
+  and 8 documents.
+  * The first run failed `modernize` on every host, and passed every
+    other gate: `go fix` wanted `strings.SplitSeq` for the
+    `strings.Split` loop in `ExamplePicker`. macOS: 18 passed, 1 failed,
+    in 966 s; `release-check` "329 file(s) clean in 1 module(s)", the
+    tracked files, with `apicheck` against `v2.0.0`. `remote linux` and
+    `remote windows`: 17 passed, 1 failed, 1 skipped (`gofmt`, which is
+    given no files there), in 908 s and 1933 s; `release-check` "331
+    file(s) clean", the step's three new files included. On each, `race`,
+    `shuffle`, `lc-all-c`, the cross vets, `vuln`, `shellcheck`,
+    `markdownlint`, `actionlint`, the five script tests (29, 19, 27, 23
+    and 17 passed) and the tools' 67 tests passed.
+  * After the change: `make modernize` passes on macOS, and `gates --only
+    modernize` through `remote linux` and `remote windows`, "1 passed";
+    `make lint` reports "0 issues" for `GOOS=linux`, `darwin` and
+    `windows`; gofmt is clean; both examples pass.
+  * The identifier scan of the change and the untracked files is clean.
+* **Not done yet, the owner's and then the close-out's:** this step's
+  commit; the guard over it; the push; CI green on `main`; the annotated
+  tag `v2.1.0` and CI green on it; the consumer smoke test, with a
+  negative control; and this PLAN `complete`, with its `docs/README.md`
+  row.
 
-* **D10 (2026-10-19): the Go library practices, before the release.** An
-  assessment of the library against eight practices for Go shared
-  libraries, at `221ba62`, found seven gaps (0019-MADR F1–F14). Four touch
-  `palette` or `fuzzy`, which no tag has released: no example in either
-  package, which Step 9 planned; a zero `Frecency` that panics on
-  `Record`; `Frecency` and `Picker` stating neither their zero value nor,
-  in the standard library's words, their concurrency; `WriteTo`,
-  `NewIndex` and `Index.Update` not naming their errors or panic; and
-  `WithLogger` taking a `slog.Handler` where `command` takes a
-  `*slog.Logger`.
-  * **Decision** (the owner): "option a, proceed, bring all into scope to
-    be addressed now". 0019-MADR D1.1 puts these items here as Step 8a,
-    before Step 9; MADR A10 changes `WithLogger`; Step 9's examples bullet
-    is struck and moved here, and Step 9 waits for 0019-PLAN.
-  * **Files added to this PLAN's scope:** `palette/example_test.go` and
-    `fuzzy/example_test.go` (new), `palette/doc.go`, `palette/engine.go`,
-    `palette/engine_test.go`, `palette/options.go`, `palette/picker.go`,
-    `palette/frecency.go`, `palette/frecency_test.go` and `fuzzy/index.go`.
+#### The release and the close-out
 
-#### What was built
-
-*2026-10-19.* The owner committed the records as `d73284c` and approved
-0019-PLAN ("committed, proceed"). Its Step 2 patch, written from the PLAN
-to a scratch file, applied to the tree with `git apply --check` and
-`git apply`, both exit 0, and `gofmt -l palette fuzzy` printed nothing.
-
-* **`palette/frecency.go`:** a zero `Frecency` is ready to use: `decayed`
-  reads a zero half-life as `DefaultHalfLife`, `evict` a zero maximum as
-  `DefaultMaxEntries`, and `Record` makes the map. The type doc says so;
-  `WriteTo` names its errors (the JSON encoder's, or `w`'s).
-* **`palette/picker.go`:** "It is not safe for concurrent use … Its zero
-  value is not usable; call NewPicker."
-* **`palette/options.go`, `engine.go`, `doc.go` (A10):**
-  `WithLogger(l *slog.Logger)`; the engine keeps `l`, and a nil one logs
-  nothing. `engine_test.go`'s two calls pass `slog.New` of the handler
-  they passed before.
-* **`palette/engine.go`:** `opening` and `search` say why they keep a
-  context (0019-MADR D10).
-* **`fuzzy/index.go`:** `NewIndex` and `Update` name their panic beyond
-  `math.MaxInt32` candidates.
-* **`palette/example_test.go`:** `ExamplePicker`, a workspace with a
-  `Static` provider of themes, searched for "dark"; **`fuzzy/example_test.go`:**
-  `ExampleMatcher_Rank`, five file names ranked against "go".
-
-#### Tests
-
-* `go test ./palette/ ./fuzzy/ -count=1`: both ok.
-* `TestFrecencyZeroValue`: 501 IDs a minute apart, then a half-life; a
-  zero `Frecency` and `NewFrecency()` agree in score, file and read-back.
-* `go test ./palette/ -run ExamplePicker -race -count=50`: ok.
-
-#### Mutations
-
-Through `python3 -m tools.verify mutate`, 0019-PLAN Step 2's list: "mutate:
-7 killed, 0 survived, 0 errors".
-
-| Mutation | Killed by |
-| :--- | :--- |
-| S2-1 a zero `Frecency`'s half-life is not defaulted | `TestFrecencyZeroValue`: "a half-life later, zero scores 0 and NewFrecency 0.49996561888149244; want the same, not 0" |
-| S2-2 its map is not made | `TestFrecencyZeroValue`: "panic: assignment to entry in nil map" |
-| S2-3 its maximum is not defaulted | `TestFrecencyZeroValue`: "zero wrote a different file from NewFrecency's" |
-| S2-4 the logger `WithLogger` gives is dropped | `TestFailuresContained`: `the log lacks "provider=erring"`; `TestAvailability`: "the log lacks the bad availability" |
-| S2-5 a nil logger is written to | a nil-pointer panic, in a test with no logger |
-| S2-6 `ExamplePicker` sees no items | `ExamplePicker`: its output differs |
-| S2-7 `Rank` ranks worst first | `ExampleMatcher_Rank`: its output differs |
-
-#### Gates
-
-* **The Windows host,** `python3 -m tools.verify gates --label 19s2` over
-  the step's ten files, the default list: "gates: 19 passed, 0 failed, 0
-  skipped in 796s"; `release-check` "259 file(s) clean in 1 module(s)"
-  (400s), `race` 111s, `shuffle` 139s, `lc-all-c` 71s, `vuln` "No
-  vulnerabilities found". `scripts/go-apicheck.py` alone: "against
-  v0.12.0, 0 incompatible change(s)".
-* **The macOS host, the Linux host and the identifier scan: not yet
-  run,** as at Steps 5 to 8 (0019-PLAN V6). The step's diff was searched
-  for the local account name, real-machine paths and the mail domains, and
-  holds none; that is a search, not the tool's scan.
+* **The release.** The owner committed this step as `bfe819d`. The guard
+  passed over the 12 outgoing commits, `02a7879` to `bfe819d` against
+  `2ecc8bb`, exit 0, with no finding, and `main` was not behind
+  `origin/main`. The owner pushed `main`: Docs passed (run
+  `40221816785`), and CI passed on `bfe819d` (run `40221816750`:
+  `modules`, `gates`, and `test` on `macos-15`, `ubuntu-24.04` and
+  `windows-2025`). The owner then tagged `bfe819d` and pushed the tag:
+  * `git ls-remote` shows `refs/tags/v2.1.0`, an annotated tag
+    (`e17e384`), peeled to `bfe819d`;
+  * `proxy.golang.org` serves `v2.1.0` for
+    `github.com/maccavelli/go-tui-lib/v2`, and its `.info` names
+    `refs/tags/v2.1.0` at `bfe819d`;
+  * CI on the tag: passed (run `40223697534`: `modules`, `gates`, and
+    `test` on `macos-15`, `ubuntu-24.04` and `windows-2025`).
+* **The consumer smoke test,** `releasing.md`'s procedure, in a scratch
+  module outside the repository: `go get
+  github.com/maccavelli/go-tui-lib/v2@v2.1.0`, which downloaded from the
+  proxy, `go mod tidy`, an empty `go env GOWORK`, the requirement
+  `github.com/maccavelli/go-tui-lib/v2 v2.1.0`, then `go vet ./...`, `go
+  build ./...`, `go run .` and staticcheck (`0 issues.`), each with exit
+  0. The program builds a registry with `app.greet`, which takes a
+  required `name`, the workspace's and the palette's rules in one keymap,
+  and a picker `WithRecents` over `Recents(FromRegistry(reg))`, with
+  `OpenCommand` registered; it presses `ctrl+p`, which reaches the
+  registry as a `RequestMsg` and opens the picker, types `>greet`, gives
+  the name in the argument stage, and runs the command: "smoke: PASS (ran
+  app.greet with "world" from the palette; recents 90 bytes, by ID
+  only)". *The negative control,* the same program giving no name, builds
+  as the first and fails: "smoke: FAIL, the command ran with []; want
+  once, with world", exit 1. A rehearsal against the tree, by a
+  `replace`, had found the program's own check too strict, a score of
+  exactly 1 on a real clock, and it was loosened to 0.99 before the run
+  from the proxy.
+* **Verification, each item:**
+  * every step's mutations killed, each failure quoted in its record;
+  * on macOS and the Windows host, the gates' default list, which covers
+    the pre-add check, lint, `vuln`, `apicheck`, the examples,
+    `release-check`, `-race`, `-shuffle=on -count=2`, `LC_ALL=C`,
+    workspace mode and the cross vets (Rule 3's note of 2026-10-15), for
+    every step; and `make fuzz FUZZTIME=3s` on the released tree, "14
+    packages ran clean" on both, the Windows host's through `remote`'s
+    copy of the tree with `make fuzz` in place of the gates;
+  * `go mod tidy -diff` clean, and `go.mod` gained no requirement;
+  * `make apicheck`: "against v2.0.0, 0 incompatible change(s)", with
+    `scripts/apicheck.allow` empty;
+  * `internal/conformance` passes for `fuzzy` and `palette`;
+  * no default binding in `palette` is `ctrl+c`: the one match in
+    `palette/` is `keys.go`'s comment saying so;
+  * the benchmarks and the index's recall are in Steps 3 and 4's records;
+  * the identifier scan clean at every step;
+  * CI green after the push, on all three systems, on `main` and on the
+    tag.
+* **The close-out:** this PLAN is `complete`, and its `docs/README.md`
+  row says so; the MADR's More Information and its row name the
+  releases. `scripts/apicheck.allow` had no block to remove. On the
+  close-out's own commit `make apicheck` takes `v2.1.0` as its base.

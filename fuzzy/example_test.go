@@ -4,21 +4,32 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/maccavelli/go-tui-lib/fuzzy"
+	"github.com/maccavelli/go-tui-lib/v2/fuzzy"
 )
 
-// ExampleMatcher_Rank ranks file names against a query, best first: the
-// grade decides, then the value within it. A name that does not match is
-// left out.
+// Ranking paths for a query: a candidate whose last path element equals
+// the query is exact, one whose last element starts with it is a prefix
+// match, one with a whole path element equal to it is a boundary match,
+// and the rest that hold its letters in order are subsequence matches.
+// A candidate that does not hold them is left out.
 func ExampleMatcher_Rank() {
-	files := []string{"README.md", "cmd/root.go", "go.mod", "internal/render.go", "logo.svg"}
-	m := fuzzy.NewMatcher("go")
-	for _, r := range m.Rank(slices.Values(files), func(s string) string { return s }, 0) {
-		fmt.Printf("%-20s %s\n", r.Item, r.Score.Grade)
+	paths := []string{
+		"docs/guides/commands.md",
+		"cmd/main.go",
+		"main.go",
+		"internal/main/run.go",
+		"README.md",
+		"maintainers.txt",
+		"email/index.go",
+	}
+	m := fuzzy.NewMatcher("main")
+	for _, r := range m.Rank(slices.Values(paths), func(p string) string { return p }, 0) {
+		fmt.Printf("%-12s %s\n", r.Score.Grade, r.Item)
 	}
 	// Output:
-	// go.mod               exact
-	// cmd/root.go          boundary
-	// internal/render.go   boundary
-	// logo.svg             subsequence
+	// exact        main.go
+	// exact        cmd/main.go
+	// prefix       maintainers.txt
+	// boundary     internal/main/run.go
+	// subsequence  email/index.go
 }

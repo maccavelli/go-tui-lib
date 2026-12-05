@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-10-12
+date: 2026-10-31
 decision-makers: the repository owner
 consulted: the agent that executes the PLANs
 informed: contributors, through AGENTS.md
@@ -280,6 +280,168 @@ Step 7.
    rules name, on every host; only the repeats go. The larger savings, the
    scripts' and tools' tests only when a step touches them, or fewer test
    runs, would drop checks, and are the owner's to ask for.
+
+### A3 (2026-10-25): a failing gate names what failed
+
+*Status: accepted (2026-10-25),* the owner's "proceed". Asked for by the owner in
+[0008-PLAN-command-palette.md](0008-PLAN-command-palette.md) Step 7,
+deviation D3 ("Record it, fix the tool (Recommended)"). Implemented by
+[0018-PLAN-python-verification-tools.md](0018-PLAN-python-verification-tools.md)
+Step 8.
+
+**Found.**
+
+1. **A failing gate quotes only its last 15 lines** (`gates.py`, `TAIL`).
+   `go test ./...` prints a failing package's `--- FAIL` and `FAIL` lines
+   where the package ends, and every package after it follows. On
+   2026-10-25 the Windows host's `lc-all-c` gate exited 1, and its 15
+   lines were 14 packages' `ok` lines and a bare `FAIL`: they said the
+   failing package sorts before `layout`, and not which it was.
+2. **The full output was gone.** The bootstrap removes the gates'
+   outputs after a run (item 3), so the quoted lines are all a remote
+   run leaves. Three reruns passed, so the failure could not be read
+   again.
+
+**Considered.**
+
+* **A. Quote the failure lines too:** every line of a failing gate's
+  output that marks a failure, up to a limit, before the tail. Small, in
+  `gates.py` alone, and the same on every host.
+* **B. Bring a failing gate's whole output back:** the bootstrap prints
+  it, or `remote` copies it back with `scp` before the directory is
+  removed. It keeps everything, but changes the bootstrap, `remote` and
+  where a run's files land locally, and a long output reaches the
+  terminal or a second local directory.
+* **C. Keep the outputs on the host.** It leaves files on a host after
+  every run, which item 3 rules out.
+
+**Decided:** "A", because the lines that name a failure are what a record
+needs, and they come back through the run's existing output on every
+host.
+
+1. **A failing gate quotes its failure lines, then its tail.** A line is
+   a failure line when it matches one of `FAIL_LINES`:
+   * `^\s*--- FAIL`, a failing test or subtest;
+   * `^FAIL\b`, a failing package, or `go test`'s last line;
+   * `^panic:`, and `^\s+\S+_test\.go:\d+:`, a test's own message;
+   * `^\s*\S+\.go:\d+:\d+:`, a compiler's, vet's or a linter's position.
+2. **Up to `FAIL_QUOTE` (40) failure lines are quoted,** in their order,
+   leaving out those the tail holds; more give one line, `… N more
+   failure lines`. Then come the last 15 lines, as now.
+3. **A gate that passes quotes as now,** by its `quote` patterns only.
+4. **What is not changed:** the bootstrap still removes every output,
+   and nothing new reaches a host.
+
+### A4 (2026-10-30): the markdownlint gate runs the Makefile's pin
+
+*Status: accepted (2026-10-30),* the owner's choice "Pin the gate via make (Recommended)", found while
+[0024-PLAN-terminal-text-and-convention-opt-outs.md](0024-PLAN-terminal-text-and-convention-opt-outs.md)
+Step 1 ran its gates (deviation D3). Implemented by
+[0018-PLAN-python-verification-tools.md](0018-PLAN-python-verification-tools.md)
+Step 9.
+
+**Found.** The `markdownlint` gate ran `npx --no-install markdownlint-cli2`,
+with no version. On 2026-10-30 the Linux host failed it: "npx canceled due
+to missing packages and no YES option: ["markdownlint-cli2@0.24.0"]". With
+no version, npx picks the newest release, which that host does not have.
+It had passed there on 2026-10-30's earlier run of
+0023-PLAN Step 7b, with the same code. CI and the `Makefile` lint at
+0.23.2
+([0022-MADR-align-docs-ci-and-disclosure-gates.md](0022-MADR-align-docs-ci-and-disclosure-gates.md)),
+so the gate could also lint at a version CI does not use.
+
+**Considered.**
+
+* **A. Run `make markdownlint`,** the `Makefile`'s pinned
+  `npx --yes markdownlint-cli2@<version>`, so the gate, CI and Docs lint
+  at one version, which npx fetches where it is missing.
+* **B. Pin the version in the gate,** still with `--no-install`. Every
+  host must already hold that version, and the pin is kept in two places.
+
+**Decided:** "A".
+
+1. The gate's command is `make markdownlint`, and it quotes `Summary:` as
+   before.
+2. A test holds it to that, and the `Makefile` to one pinned
+   `markdownlint-cli2`.
+3. What is not changed: the other gates, and what the gate checks.
+
+### A5 (2026-10-30): a `perf` gate, run only by name
+
+*Status: accepted (2026-10-30),* with
+[0023-MADR-line-mode-components.md](0023-MADR-line-mode-components.md)
+A12, whose item 7 names it: the owner's "approve A12 and 7c, issue 13 first, proceed". Implemented by
+[0018-PLAN-python-verification-tools.md](0018-PLAN-python-verification-tools.md)
+Step 10.
+
+**Found.** A12 holds a key's time to three times gobble's baseline on each
+host, as gobble's own gate does (its `0030-MADR-resize-and-performance.md`
+D5). Time varies by host and load, so CI does not run such a test, and no
+gate here runs Go tests built with a tag. `remote` passes the arguments
+after `--` to `gates` on the host, so a gate run by name reaches macOS,
+Linux and Windows alike.
+
+**Decided.**
+
+1. A gate `perf` runs `go test -tags perf -run ^TestPerf -count=1 -v ./...`
+   with `GOWORK=off`, and quotes each line that holds "per op".
+2. It is not in the default list. A step runs it with `--only perf`, here
+   and through `remote <host> -- --only perf`.
+3. A test it runs is built with the `perf` tag, is named `TestPerf…`, and
+   logs its time and allocations a line, as gobble's `perfCheck` does.
+4. What is not changed: the default gates, and CI.
+
+### A6 (2026-10-31): a failing script test names its case
+
+*Status: accepted (2026-10-31),* the owner's "committed, approved to
+proceed"; proposed the same day, from the owner's choice "Record it, fix
+reporting next (Recommended)" in
+[0023-PLAN-line-mode-components.md](0023-PLAN-line-mode-components.md)
+Step 7d, deviation D30. To be implemented by
+[0018-PLAN-python-verification-tools.md](0018-PLAN-python-verification-tools.md)
+Step 11.
+
+**Found.**
+
+1. **A failing script test's case is not quoted.** Each
+   `script-test-*` gate runs a harness under `scripts/`, which prints a
+   failing case as `  FAIL <case>: …`, indented, and goes on to the next
+   (AGENTS.md, "Scripts"). A3 item 1's `FAIL_LINES` match `--- FAIL`,
+   `FAIL` at the start of a line, a panic and a Go position, and none of
+   them matches an indented `FAIL`. So a failing harness quotes only its
+   last 15 lines.
+2. **A case was lost to it.** On 2026-10-31 the Windows host's
+   `script-test-check_ci_filters` gate exited 1, "41 passed, 1 failed".
+   Its 15 lines were groups 11 and 12, both passing, and the summary
+   line. The host had removed the outputs, as A3 item 4 keeps it, and
+   four reruns on the same tree passed. The case is not known.
+3. **`tools-tests` has the same gap for an error.** unittest prints a
+   failing test as `FAIL: <test>`, which `^FAIL\b` matches, and a test
+   that raised as `ERROR: <test>`, which nothing matches.
+
+**Considered.**
+
+* **A. Add the two forms to `FAIL_LINES`:** `^\s+FAIL \S`, the
+  harnesses' line, and `^ERROR: \S`, unittest's. A3's quoting then
+  reaches them on every host, with no other change.
+* **B. A harness prints its failures again at its end,** inside the tail:
+  nine harnesses change, and a new harness must remember to.
+* **C. Bring a failing gate's whole output back:** A3's option B, left
+  then for the reasons A3 gives, which still hold.
+
+**Decided:** "A", because it is A3's rule given the repository's own
+failure line, in one place.
+
+1. **`FAIL_LINES` gains `^\s+FAIL \S` and `^ERROR: \S`.** The quoting
+   order, the limit and a passing gate's quoting are A3's.
+2. **The flake is then looked into:** the gate runs again on the Windows
+   host until a run fails or ten have passed, and the case it names is
+   recorded. A fix to `scripts/check_ci_filters_test.py` or the script
+   it tests belongs to
+   [0022-MADR-align-docs-ci-and-disclosure-gates.md](0022-MADR-align-docs-ci-and-disclosure-gates.md),
+   as an amendment of its own, not to this one.
+3. **What is not changed:** the harnesses, the bootstrap, which still
+   removes every output, and the other gates.
 
 ## More Information
 

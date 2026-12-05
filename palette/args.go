@@ -1,214 +1,251 @@
 package palette
 
 import (
-	"cmp"
+	"bytes"
 	"encoding/json/jsontext"
-	"encoding/json/v2"
+	json "encoding/json/v2"
 	"fmt"
-	"iter"
+	"math"
 	"slices"
 	"strconv"
+	"strings"
 
-	"charm.land/bubbles/v2/textinput"
-	tea "charm.land/bubbletea/v2"
-
-	"github.com/maccavelli/go-tui-lib/command"
-	"github.com/maccavelli/go-tui-lib/fuzzy"
-	"github.com/maccavelli/go-tui-lib/internal/sanitize"
+	"github.com/maccavelli/go-tui-lib/v2/command"
+	"github.com/maccavelli/go-tui-lib/v2/fuzzy"
+	"github.com/maccavelli/go-tui-lib/v2/internal/sanitize"
+	"github.com/maccavelli/go-tui-lib/v2/msgcat"
 )
 
-// stage is the argument stage: the hit being run, the parameters left to
-// prompt for, in order, and the values collected
-// (docs/decisions/0008-MADR-command-palette.md §6, A3 item 5).
+// stage is the argument stage: a hit whose parameters the picker asks for,
+// one at a time in the same overlay, before it runs (0008-MADR §6, A3 item
+// 5).
 type stage struct {
 	hit    Hit
-	params []command.Param
-	i      int
-	values map[string]any
+	params []command.Param // those asked for, in the schema's order
+	at     int             // the one being asked
+
+	names []string // the values given, in order
+	vals  []any
+
+	choices []choice       // the asked one's values, when it has a list
+	shown   []row          // the choices the input matches, best first
+	matcher *fuzzy.Matcher // the input's, while it is not empty
+	reason  string         // why the last value was refused, until the input changes
+	cat     msgcat.Catalog // the picker's words
+	query   string         // the query the hit was accepted from
 }
 
-// param is the parameter being prompted for.
-func (s *stage) param() command.Param { return s.params[s.i] }
-
-// prompted reports whether the stage prompts for p: a string, integer,
-// number or boolean, or any with an enum.
-func prompted(p command.Param) bool {
-	switch {
-	case len(p.Enum) > 0:
-		return true
-	case p.Type == "string", p.Type == "integer", p.Type == "number", p.Type == "boolean":
-		return true
-	}
-	return false
+// choice is one value of a list: as it is drawn, and as it is sent.
+type choice struct {
+	text string
+	v    any
 }
 
-// argsFor is the parameters to prompt for, Hidden ones left out, and
-// whether the stage can collect them all: a parameter it does not prompt
-// for, such as an array or an object, sends the hit to the program
-// instead.
-func argsFor(h Hit) ([]command.Param, bool) {
+// asked is the parameters the stage asks for: all but the Hidden ones. It
+// is false when one of those is not a string, integer, number or boolean
+// and has no Enum, so the hit falls through to SelectedMsg instead.
+func asked(ps []command.Param) ([]command.Param, bool) {
 	var out []command.Param
-	for _, p := range h.Params {
+	for _, p := range ps {
 		if p.Hidden {
 			continue
 		}
-		if !prompted(p) {
+		switch {
+		case p.Type == "array" || p.Type == "object":
+			return nil, false
+		case len(p.Enum) > 0, p.Type == "string", p.Type == "integer", p.Type == "number", p.Type == "boolean":
+			out = append(out, p)
+		default:
 			return nil, false
 		}
-		out = append(out, p)
 	}
 	return out, true
 }
 
-// options is the values the parameter is chosen from: its enum's, or
-// true and false for a boolean; none for one typed.
-func options(p command.Param) []any {
+// param is the parameter being asked for.
+func (st *stage) param() command.Param { return st.params[st.at] }
+
+// begin asks for the parameter at st.at: its list of values, if it has one.
+func (st *stage) begin() {
+	p := st.param()
+	st.choices, st.reason = nil, ""
 	switch {
 	case len(p.Enum) > 0:
-		return p.Enum
+		for _, v := range p.Enum {
+			st.choices = append(st.choices, choice{text: sanitize.Line(valueText(v)), v: v})
+		}
 	case p.Type == "boolean":
-		return []any{true, false}
+		st.choices = []choice{{text: "true", v: true}, {text: "false", v: false}}
 	}
-	return nil
+	st.filter("")
 }
 
-// optionText is how an option is shown and matched.
-func optionText(v any) string {
-	if s, ok := v.(string); ok {
-		return sanitize.Line(s)
+// first is the row the selection starts on for an empty input: the
+// default's, if the list has it.
+func (st *stage) first() int {
+	p := st.param()
+	if !p.HasDefault {
+		return 0
 	}
-	b, err := json.Marshal(v, json.Deterministic(true))
-	if err != nil {
-		return fmt.Sprint(v)
+	for i, c := range st.choices {
+		if valueText(c.v) == valueText(p.Default) {
+			return i
+		}
 	}
-	return sanitize.Line(string(b))
+	return 0
 }
 
-// beginStage starts the argument stage for h with params: the search
-// ends, and the input prompts for the first.
-func (p *Picker) beginStage(h Hit, params []command.Param) tea.Cmd {
-	p.e.end()
-	p.stage = &stage{hit: h, params: params, values: map[string]any{}}
-	p.promptParam()
-	return nil
-}
-
-// promptParam clears the input for the stage's parameter: its placeholder,
-// or its name, and masked when it is a secret.
-func (p *Picker) promptParam() {
-	pr := p.stage.param()
-	p.input.SetValue("")
-	p.input.Placeholder = sanitize.Line(cmp.Or(pr.Placeholder, pr.Name))
-	p.input.EchoMode = textinput.EchoNormal
-	if pr.Secret {
-		p.input.EchoMode = textinput.EchoPassword
+// filter is the choices q matches, best first, or all of them, in order,
+// for an empty q.
+func (st *stage) filter(q string) {
+	st.shown, st.matcher = nil, nil
+	if q != "" {
+		st.matcher = fuzzy.NewMatcher(q)
 	}
-	p.sel, p.top, p.reason = 0, 0, ""
-}
-
-// stageOptions is the parameter's options the input matches, ranked, as
-// hits, with the value each stands for.
-func (p *Picker) stageOptions() ([]Hit, []any) {
-	opts := options(p.stage.param())
-	if len(opts) == 0 {
-		return nil, nil
-	}
-	m := fuzzy.NewMatcher(p.input.Value())
-	ranked := m.Rank(iter.Seq[int](func(yield func(int) bool) {
-		for i := range opts {
-			if !yield(i) {
-				return
+	for i, c := range st.choices {
+		sc := fuzzy.Score{Value: len(st.choices) - i}
+		if st.matcher != nil {
+			s, ok := st.matcher.Score(c.text)
+			if !ok {
+				continue
 			}
+			sc = s
 		}
-	}), func(i int) string { return optionText(opts[i]) }, len(opts))
-	if p.input.Value() == "" {
-		slices.SortFunc(ranked, func(a, b fuzzy.Ranked[int]) int { return a.Item - b.Item })
+		st.shown = append(st.shown, row{hit: Hit{ID: c.text, Text: c.text, Score: sc}, src: i})
 	}
-	hits, values := make([]Hit, len(ranked)), make([]any, len(ranked))
-	for k, r := range ranked {
-		t := optionText(opts[r.Item])
-		hits[k], values[k] = Hit{ID: t, Text: t, Score: r.Score}, opts[r.Item]
-	}
-	return hits, values
-}
-
-// stageAccept takes the parameter's value: the selected option, or the
-// input parsed, its default when empty. A value refused shows why on the
-// help line. After the last parameter, the hit runs with the collected
-// object.
-func (p *Picker) stageAccept() tea.Cmd {
-	pr := p.stage.param()
-	v, set, reason := p.stageValue(pr)
-	if reason != "" {
-		p.reason = reason
-		return nil
-	}
-	if set {
-		p.stage.values[pr.Name] = v
-	}
-	p.stage.i++
-	if p.stage.i < len(p.stage.params) {
-		p.promptParam()
-		return nil
-	}
-	args, err := json.Marshal(p.stage.values, json.Deterministic(true))
-	if err != nil {
-		p.reason = "the arguments cannot be encoded"
-		return nil
-	}
-	h := p.stage.hit
-	return p.finish(h, jsontext.Value(args), true)
-}
-
-// stageValue is the value for pr, whether it is set, or why it is refused.
-func (p *Picker) stageValue(pr command.Param) (any, bool, string) {
-	if opts := options(pr); len(opts) > 0 {
-		hits, values := p.stageOptions()
-		if p.sel < len(hits) {
-			return values[p.sel], true, ""
-		}
-		if p.input.Value() == "" && pr.HasDefault {
-			return pr.Default, true, ""
-		}
-		if p.input.Value() == "" && !pr.Required {
-			return nil, false, ""
-		}
-		return nil, false, pr.Name + ": choose one of the values listed"
-	}
-	text := p.input.Value()
-	if text == "" {
+	slices.SortStableFunc(st.shown, func(a, b row) int {
 		switch {
-		case pr.HasDefault:
-			return pr.Default, true, ""
-		case pr.Required:
-			return nil, false, pr.Name + " is required"
+		case better(a.hit.Score, b.hit.Score):
+			return -1
+		case better(b.hit.Score, a.hit.Score):
+			return 1
+		}
+		return 0
+	})
+}
+
+// give takes the asked parameter's value: the selected row of a list, or
+// what was typed. It is false, with st.reason set, when the value is
+// refused.
+func (st *stage) give(typed string, sel int) bool {
+	p := st.param()
+	var v any
+	present := true
+	if st.choices != nil {
+		if sel < 0 || sel >= len(st.shown) {
+			st.reason = say(st.cat, MsgRefused, p.Name, say(st.cat, MsgPickOne))
+			return false
+		}
+		v = st.choices[st.shown[sel].src].v
+	} else {
+		var why string
+		v, present, why = value(p, typed, st.cat)
+		if why != "" {
+			st.reason = say(st.cat, MsgRefused, p.Name, why)
+			return false
+		}
+	}
+	if present {
+		st.names, st.vals = append(st.names, p.Name), append(st.vals, v)
+	}
+	st.at++
+	return true
+}
+
+// value is typed as p's value, whether there is one, and why it is
+// refused, in c's words: an empty input is p's default, or none when p is
+// not required; a number is parsed and held to p's Min and Max.
+func value(p command.Param, typed string, c msgcat.Catalog) (any, bool, string) {
+	if typed == "" {
+		switch {
+		case p.HasDefault:
+			return p.Default, true, ""
+		case p.Required:
+			return nil, false, say(c, MsgRequired)
 		}
 		return nil, false, ""
 	}
-	switch pr.Type {
+	switch p.Type {
 	case "integer":
-		n, err := strconv.ParseInt(text, 10, 64)
+		i, err := strconv.ParseInt(strings.TrimSpace(typed), 10, 64)
 		if err != nil {
-			return nil, false, pr.Name + " must be a whole number"
+			return nil, false, say(c, MsgNotWholeNumber)
 		}
-		return n, true, bounds(pr, float64(n))
+		if why := bounds(p, float64(i), c); why != "" {
+			return nil, false, why
+		}
+		return i, true, ""
 	case "number":
-		f, err := strconv.ParseFloat(text, 64)
-		if err != nil {
-			return nil, false, pr.Name + " must be a number"
+		f, err := strconv.ParseFloat(strings.TrimSpace(typed), 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			return nil, false, say(c, MsgNotNumber)
 		}
-		return f, true, bounds(pr, f)
+		if why := bounds(p, f, c); why != "" {
+			return nil, false, why
+		}
+		return f, true, ""
 	}
-	return text, true, ""
+	return typed, true, ""
 }
 
-// bounds is why x is outside pr's Min and Max, or "".
-func bounds(pr command.Param, x float64) string {
+// bounds is why n is outside p's Min and Max, in c's words, or "".
+func bounds(p command.Param, n float64, c msgcat.Catalog) string {
 	switch {
-	case pr.Min != nil && x < *pr.Min:
-		return pr.Name + " must be at least " + strconv.FormatFloat(*pr.Min, 'g', -1, 64)
-	case pr.Max != nil && x > *pr.Max:
-		return pr.Name + " must be at most " + strconv.FormatFloat(*pr.Max, 'g', -1, 64)
+	case p.Min != nil && n < *p.Min:
+		return say(c, MsgAtLeast, strconv.FormatFloat(*p.Min, 'g', -1, 64))
+	case p.Max != nil && n > *p.Max:
+		return say(c, MsgAtMost, strconv.FormatFloat(*p.Max, 'g', -1, 64))
 	}
 	return ""
+}
+
+// done reports whether every parameter has been asked for.
+func (st *stage) done() bool { return st.at >= len(st.params) }
+
+// args is the values given, as one JSON object in the order they were
+// asked for.
+func (st *stage) args() (jsontext.Value, error) {
+	var b bytes.Buffer
+	enc := jsontext.NewEncoder(&b)
+	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
+		return nil, err
+	}
+	for i, name := range st.names {
+		if err := enc.WriteToken(jsontext.String(name)); err != nil {
+			return nil, err
+		}
+		if err := json.MarshalEncode(enc, st.vals[i]); err != nil {
+			return nil, fmt.Errorf("argument %s: %w", name, err)
+		}
+	}
+	if err := enc.WriteToken(jsontext.EndObject); err != nil {
+		return nil, err
+	}
+	return jsontext.Value(bytes.TrimSpace(b.Bytes())), nil
+}
+
+// placeholder is the input's text while the parameter's value is empty:
+// its placeholder or name, and its default unless it is secret.
+func placeholder(p command.Param) string {
+	s := p.Placeholder
+	if s == "" {
+		s = p.Name
+	}
+	if p.HasDefault && !p.Secret {
+		s += " (" + valueText(p.Default) + ")"
+	}
+	return sanitize.Line(s)
+}
+
+// valueText is v as it is drawn: a string as itself, anything else as its
+// JSON.
+func valueText(v any) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprint(v)
+	}
+	return string(b)
 }

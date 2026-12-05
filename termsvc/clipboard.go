@@ -5,20 +5,21 @@ import (
 	"errors"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/maccavelli/go-tui-lib/internal/enum"
-	"github.com/maccavelli/go-tui-lib/internal/teamsg"
-	"github.com/maccavelli/go-tui-lib/termcap"
+	"github.com/maccavelli/go-tui-lib/v2/internal/enum"
+	"github.com/maccavelli/go-tui-lib/v2/termcap"
 )
 
-// MaxCopyBytes is the largest payload Copy sends. A terminal route may
-// truncate or refuse a longer OSC 52 without saying so.
+// MaxCopyBytes is the largest payload a copy sends through OSC 52. A
+// terminal route may truncate or refuse a longer OSC 52 without saying
+// so. A program's own clipboard, through WithClipboard, takes any length
+// (docs/decisions/0024-MADR-opt-in-and-opt-out-coverage.md D5).
 const MaxCopyBytes = 100_000
 
 // ErrCopyTooLarge is CopySequence's error for a payload over MaxCopyBytes.
-// Copy reports the same payload as Failed, with no Err.
+// PrepareCopy reports the same payload, on an OSC 52 route, as Failed,
+// with no Err.
 var ErrCopyTooLarge = errors.New("termsvc: copy: the text is over MaxCopyBytes")
 
 // Status is what is known about a copy.
@@ -58,9 +59,9 @@ const (
 	// RouteTmuxBuffer means tmux's buffer, through the program's run of
 	// TmuxLoadBuffer.
 	RouteTmuxBuffer
-	// RouteOSC52 means OSC 52, through tea.
+	// RouteOSC52 means OSC 52, written to the terminal.
 	RouteOSC52
-	// RouteOSC52Tmux means OSC 52 through tea, and again wrapped for tmux's
+	// RouteOSC52Tmux means OSC 52, and again wrapped for tmux's
 	// passthrough, for a tmux whose set-clipboard is off.
 	RouteOSC52Tmux
 )
@@ -98,12 +99,13 @@ type ClipboardFunc func(ctx context.Context, text string) error
 // Copy calls f.
 func (f ClipboardFunc) Copy(ctx context.Context, text string) error { return f(ctx, text) }
 
-// CopyOption configures Copy.
+// CopyOption configures a copy.
 type CopyOption func(*copyConfig)
 
 type copyConfig struct {
 	clipboard Clipboard
 	timeout   time.Duration
+	route     Route // WithCopyRoute's, or RouteNone
 }
 
 // WithClipboard copies through b, which confirms or fails, instead of the
@@ -115,29 +117,30 @@ func WithClipboard(b Clipboard) CopyOption { return func(c *copyConfig) { c.clip
 // is 5 s; d of 0 or less leaves only the caller's context.
 func WithCopyTimeout(d time.Duration) CopyOption { return func(c *copyConfig) { c.timeout = d } }
 
-// Copy writes text to the clipboard, and delivers CopiedMsg. With
-// WithClipboard it goes through the program's clipboard; otherwise through
-// OSC 52, and inside tmux also wrapped for passthrough. A payload over
-// MaxCopyBytes is not sent, and fails. It is
-// CopyContext under context.Background().
-func Copy(c termcap.Caps, text string, o ...CopyOption) tea.Cmd {
-	return CopyContext(context.Background(), c, text, o...)
-}
+// WithCopyRoute forces the terminal route, RouteOSC52 or RouteOSC52Tmux,
+// whatever multiplexer the Caps name, such as for a tmux the environment
+// does not show. Any other route keeps the default, and WithClipboard
+// still wins.
+func WithCopyRoute(r Route) CopyOption { return func(c *copyConfig) { c.route = r } }
 
-// CopyContext is Copy, with the clipboard called under ctx, bounded by
-// WithCopyTimeout. A clipboard that fails, its deadline included, gives
-// Failed with its error in Err.
-func CopyContext(ctx context.Context, c termcap.Caps, text string, o ...CopyOption) tea.Cmd {
+// PrepareCopy decides a copy of text now, on the caller's goroutine: the
+// route it takes, and deliver, which reports it. With WithClipboard it is
+// RouteBackend, and deliver calls the program's clipboard under ctx,
+// bounded by WithCopyTimeout, so a caller that must not block calls it
+// elsewhere; a clipboard that fails, its deadline included, gives Failed
+// with its error in Err. Otherwise a payload over MaxCopyBytes is
+// RouteNone, sent nowhere, and fails; any other is RouteOSC52, or
+// RouteOSC52Tmux inside tmux or under WithCopyRoute: the caller writes
+// OSC 52, also wrapped for tmux on RouteOSC52Tmux, or in a Bubble Tea
+// program termsvctea.Copy writes it, and deliver returns Unconfirmed.
+func PrepareCopy(ctx context.Context, c termcap.Caps, text string, o ...CopyOption) (Route, func() CopiedMsg) {
 	cfg := copyConfig{timeout: defaultBackendTimeout}
 	for _, f := range o {
 		f(&cfg)
 	}
-	if len(text) > MaxCopyBytes {
-		return teamsg.Cmd(CopiedMsg{Status: Failed})
-	}
 	if b := cfg.clipboard; b != nil {
 		d := cfg.timeout
-		return func() tea.Msg {
+		return RouteBackend, func() CopiedMsg {
 			ctx, cancel := bounded(ctx, d)
 			defer cancel()
 			if err := b.Copy(ctx, text); err != nil {
@@ -146,15 +149,20 @@ func CopyContext(ctx context.Context, c termcap.Caps, text string, o ...CopyOpti
 			return CopiedMsg{Status: Confirmed, Route: RouteBackend}
 		}
 	}
-	if c.Mux.Value == termcap.Tmux {
-		return tea.Sequence(
-			tea.Batch(tea.SetClipboard(text), tea.Raw(Wrap(c, ansi.SetSystemClipboard(text)))),
-			teamsg.Cmd(CopiedMsg{Status: Unconfirmed, Route: RouteOSC52Tmux}))
+	if len(text) > MaxCopyBytes {
+		return RouteNone, func() CopiedMsg { return CopiedMsg{Status: Failed} }
 	}
-	return tea.Sequence(tea.SetClipboard(text), teamsg.Cmd(CopiedMsg{Status: Unconfirmed, Route: RouteOSC52}))
+	route := RouteOSC52
+	switch {
+	case cfg.route == RouteOSC52 || cfg.route == RouteOSC52Tmux:
+		route = cfg.route
+	case c.Mux.Value == termcap.Tmux:
+		route = RouteOSC52Tmux
+	}
+	return route, func() CopiedMsg { return CopiedMsg{Status: Unconfirmed, Route: route} }
 }
 
-// CopySequence is the bytes Copy has written for text without a clipboard:
+// CopySequence is the bytes a copy writes for text without a clipboard:
 // OSC 52, and inside tmux the same again wrapped for passthrough, with its
 // route. It is for a program that writes to the terminal itself, such as
 // its own command line. A text over MaxCopyBytes gives ErrCopyTooLarge and

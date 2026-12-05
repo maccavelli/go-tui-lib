@@ -10,11 +10,9 @@ import (
 	"slices"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
-
-	"github.com/maccavelli/go-tui-lib/command"
-	"github.com/maccavelli/go-tui-lib/internal/enum"
-	"github.com/maccavelli/go-tui-lib/when"
+	"github.com/maccavelli/go-tui-lib/v2/command"
+	"github.com/maccavelli/go-tui-lib/v2/internal/enum"
+	"github.com/maccavelli/go-tui-lib/v2/when"
 )
 
 // Path is the focus path, outermost first: the scopes a key is resolved
@@ -159,9 +157,6 @@ type Settings struct {
 	// Normalize's AltGr; "" means runtime.GOOS. A program serving a remote
 	// client sets the client's.
 	GOOS string
-	// Tick starts the pending sequence's timer; nil means tea.Tick. It is
-	// a clock for tests, not a hook (amendment A4, item 5).
-	Tick func(time.Duration, func(time.Time) tea.Msg) tea.Cmd
 }
 
 // Resolved is the binding a sequence resolves to.
@@ -194,6 +189,19 @@ type entry struct {
 	hasWhen bool
 	own     Sequence   // a default's own keys, expanded
 	alts    []Sequence // a default's alternatives' keys, expanded
+
+	// first and firstText are the first stroke's key name and its rune as
+	// text, made once, for may; scan says the stroke is matched by position.
+	first, firstText string
+	scan             bool
+}
+
+// may reports whether the entry's first stroke can match ev: by the key's
+// name, by its text, or by position, the three ways Stroke.Matches has. It
+// never refuses a key Matches takes, and refuses most others with one
+// comparison (0023-MADR A12).
+func (e *entry) may(ev keyEvent) bool {
+	return e.scan || ev.name == e.first || ev.key.Text != "" && ev.key.Text == e.firstText
 }
 
 // goos is Settings.GOOS, or runtime.GOOS when it is empty.
@@ -303,6 +311,8 @@ func (k *Keymap) build() error {
 	k.scopes = map[command.Scope][]*entry{}
 	k.index = map[command.Scope]map[Stroke][]*entry{}
 	for _, e := range slices.Backward(k.bound) {
+		s := e.Keys[0]
+		e.first, e.firstText, e.scan = keyName(s.Code), string(s.Code), s.Scan || s.Code == keyLeader
 		k.scopes[e.Scope] = append(k.scopes[e.Scope], e)
 		byStroke := k.index[e.Scope]
 		if byStroke == nil {
@@ -535,7 +545,7 @@ func (k *Keymap) Lookup(p Path, ctx when.Context, q Sequence) (r Resolved, ok bo
 // inner scope whose keys start it or start with it.
 func (k *Keymap) Bindings(id command.ID, p Path) []Sequence {
 	var out []Sequence
-	for _, e := range k.shown(id, p) {
+	for _, e := range k.shownEntries(id, p) {
 		out = append(out, e.Keys)
 	}
 	return out
@@ -586,8 +596,19 @@ func (k *Keymap) blocked(e *entry, ctx when.Context, inner Path, before []*entry
 	return false
 }
 
-// shown is the entries Bindings gives the sequences of.
-func (k *Keymap) shown(id command.ID, p Path) []*entry {
+// Shown is the bindings Bindings gives the sequences of, for id along a
+// path, the primary first: the bindings help shows, as keymaptea's Help
+// and KeyBinding do (0020-MADR A1.2). Each is a copy.
+func (k *Keymap) Shown(id command.ID, p Path) []Binding {
+	var out []Binding
+	for _, e := range k.shownEntries(id, p) {
+		out = append(out, cloneBinding(e.Binding))
+	}
+	return out
+}
+
+// shownEntries is the entries Bindings gives the sequences of.
+func (k *Keymap) shownEntries(id command.ID, p Path) []*entry {
 	var out []*entry
 	for i, scope := range slices.Backward(p) {
 		for j, e := range k.scopes[scope] {

@@ -1,6 +1,6 @@
 ---
 status: complete
-date: 2026-10-14
+date: 2026-10-31
 associated-madr: "0018-MADR-python-verification-tools.md"
 ---
 # Implement the Python verification tools
@@ -31,6 +31,7 @@ gates have run through it on all three hosts.
 | 5 | `tools/verify/scan.py`, `tools/verify/names.py`, their tests | `scan` and `names` |
 | 6 | `.github/workflows/ci.yml`, `docs/` | the checks in CI; the docs; the close-out |
 | 7 (A2) | `tools/verify/gates.py`, its tests, `docs/decisions/0008-PLAN-command-palette.md` | flushed and timed output; the default list without repeats |
+| 8 (A3) | `tools/verify/gates.py`, its tests, `docs/decisions/0018-*`, `docs/decisions/0008-PLAN-command-palette.md`, `docs/README.md` | a failing gate quotes its failure lines |
 
 The standard library only; nothing is added to `go.mod`, and no Python
 package is installed.
@@ -226,6 +227,119 @@ same day ("approved"); this PLAN is `in-progress` until Step 7 is done.*
   hosts, each gate timed, and the Windows run's lines arrive as its gates
   end; the record gives each host's total and its slowest gates.
 * **Checks:** `tools-tests`, `markdownlint` and `scan`.
+
+### Step 8 (A3): a failing gate names what failed
+
+*Added 2026-10-25, for MADR amendment A3, from
+[0008-PLAN-command-palette.md](0008-PLAN-command-palette.md) Step 7's
+deviation D3, which the owner approved the same day ("proceed"); this
+PLAN is `in-progress` until Step 8 is done.*
+
+* **`gates.py`:**
+  * `FAIL_LINES`, A3 item 1's patterns, and `FAIL_QUOTE = 40`;
+  * `_run_one`, for a failing gate: the failure lines not in the tail, at
+    most `FAIL_QUOTE` of them, then `… N more failure lines` when there
+    are more, then the last `TAIL` lines; a passing gate's quoting is
+    unchanged;
+  * the module's docstring says so.
+* **Tests** (`tools/verify/tests/test_gates.py`):
+  * a failing gate that prints a `--- FAIL`, a test's message and its
+    `FAIL` line early, then 30 `ok` lines, quotes those three lines, in
+    their order, before its last 15 lines;
+  * a failure line inside the tail is quoted once;
+  * 50 failure lines give 40, then `… 10 more failure lines`, then the
+    tail;
+  * a `panic:` line is quoted;
+  * a passing gate whose output holds a `--- FAIL` line, as a test of the
+    tools prints, quotes only its `quote` lines.
+* **Mutations:** the failure lines are not quoted; `^\s*--- FAIL` is
+  dropped from `FAIL_LINES`; the limit is ignored; a passing gate quotes
+  its failure lines; a failure line in the tail is quoted twice.
+* **Acceptance,** on a scratch clone of the tree, never the tree itself:
+  a test planted to fail in a package that sorts early (`command`), run
+  through `gates --only lc-all-c` on macOS and through `remote windows`
+  from the clone; each run's output names the failing test and its
+  package, ahead of the `ok` lines that follow it.
+* **Records:** A3 `accepted`; this PLAN `complete` again once CI is green
+  on the pushed tree; `docs/README.md`'s rows; a dated note under
+  0008-PLAN Step 7's D3 that the gate now names a failing test.
+* **Checks:** `tools-tests`, under Python 3.12 too; `markdownlint`;
+  `scan`.
+
+### Step 9 (A4): the markdownlint gate runs the Makefile's pin
+
+*Added 2026-10-30, for MADR amendment A4, from
+[0024-PLAN-terminal-text-and-convention-opt-outs.md](0024-PLAN-terminal-text-and-convention-opt-outs.md)
+Step 1's deviation D3, which the owner decided the same day. It is its
+own commit, before that step's.*
+
+* **`gates.py`:** the `markdownlint` gate runs `("make", "markdownlint")`.
+* **Test** (`tools/verify/tests/test_gates.py`,
+  `test_markdownlint_runs_the_makefiles_pin`): the gate's arguments are
+  those, and the `Makefile` sets `MARKDOWNLINT` to one pinned
+  `markdownlint-cli2`. It is seen failing on the gate as it was.
+* **Mutation:** the gate runs `npx --no-install markdownlint-cli2` again.
+* **Acceptance:** the `markdownlint` gate passes through `remote linux`,
+  where it failed.
+* **Checks:** `tools-tests`, under Python 3.12 too; `scan`.
+
+### Step 10 (A5): a `perf` gate, run only by name
+
+*Added 2026-10-30, for MADR amendment A5, which
+[0023-MADR-line-mode-components.md](0023-MADR-line-mode-components.md)
+A12 item 7 needs; approved with it. Its own commit, before
+[0023-PLAN-line-mode-components.md](0023-PLAN-line-mode-components.md)
+Step 7c's.*
+
+* **`gates.py`:** `Gate("perf", ("go", "test", "-tags", "perf", "-run",
+  "^TestPerf", "-count=1", "-v", "./..."), OFF, quote=(r"per op",),
+  default=False)`.
+* **Tests** (`tools/verify/tests/test_gates.py`):
+  * `test_perf_runs_the_tagged_tests`: the gate's arguments are those, with
+    `GOWORK=off`, and it quotes "per op";
+  * `REPEATS`, the gates outside the default list, gains `perf`, so
+    `test_the_default_list` holds it out of the default run and in
+    `--only`'s.
+* **Mutations:** the gate in the default list; the `perf` tag dropped.
+* **Acceptance:** `gates --only perf` exits 0 on this tree, which has no
+  `perf` test yet; 0023-PLAN Step 7c's first `perf` run, on three hosts,
+  is the gate's use.
+* **Checks:** `tools-tests`, under Python 3.12 too; `scan`.
+
+### Step 11 (A6): a failing script test names its case
+
+*Added 2026-10-31, for MADR amendment A6, from
+[0023-PLAN-line-mode-components.md](0023-PLAN-line-mode-components.md)
+Step 7d's deviation D30; proposed.*
+
+* **`gates.py`:** `FAIL_LINES` gains `^\s+FAIL \S` and `^ERROR: \S`,
+  each with a comment naming what prints it; the module's docstring
+  says so.
+* **Tests** (`tools/verify/tests/test_gates.py`):
+  * a failing gate whose output holds a harness's `  FAIL c: want 1, got
+    2` early, then 30 `ok` lines, quotes that line before its tail;
+  * a failing gate whose output holds unittest's `ERROR: test_x (m.T)`
+    early quotes it;
+  * a passing gate whose output holds either line quotes only its
+    `quote` lines;
+  * a line `FAILED (failures=1)`, and a word `FAIL` inside a line, are
+    not failure lines by the new patterns.
+* **Mutations:** each new pattern dropped; `^\s+FAIL \S` as `^\s*FAIL`,
+  which also takes `FAILED`.
+* **Acceptance,** on a scratch clone of the tree, never the tree itself:
+  a case planted to fail early in `scripts/check_records_test.py`, run
+  through `gates --only script-test-check_records` on macOS and through
+  `remote windows` from the clone; each run's output names the case.
+* **The flake** (A6 item 2): `remote windows -- --only
+  script-test-check_ci_filters`, from the tree, until a run fails or ten
+  have passed. The case and its message, or "ten passed", go in this
+  step's record and in a dated note under 0023-PLAN Step 7d's D30. A
+  fix is proposed as an amendment to 0022-MADR, for the owner, and not
+  made here.
+* **Records:** A6 `accepted`; `docs/README.md`'s rows; this PLAN
+  `complete` again once CI is green on the pushed tree.
+* **Checks:** `tools-tests`, under Python 3.12 too; `markdownlint`;
+  `scan`.
 
 ## Verification
 
@@ -588,17 +702,196 @@ it ("approved", then "proceed").
 * **Close-out:** this PLAN becomes `complete` once CI is green on the
   pushed tree, which is the owner's to push.
 
-#### The push, CI and the close-out
+### Close-out (2026-10-25)
 
-* The owner committed this step as `e2a904b` and pushed `main`. CI run
-  `38921099237` on `e2a904b` concluded `success`, every job: `modules`,
-  `gates`, and `test` on `ubuntu-24.04`, `macos-15` and `windows-2025`.
-  In `gates`, the verification tools step printed "Python 3.12.3" and
-  "Ran 62 tests", OK.
-* Every item under Verification still holds, now with Step 7's tests:
-  "Ran 62 tests", OK, on macOS, the Linux host, the Windows host and CI's
-  3.12; Step 7's seven mutations are killed; `scan` is clean; CI is green.
-* **Found, not decided here.** `release-check` took 1131s of the Windows
-  host's 1618s run, and which of its parts is slow there was not
-  measured. It needs a record of its own if it is to be acted on.
-* **This PLAN is `complete`,** and its `docs/README.md` row says so.
+* **CI was green on the pushed tree.** Step 7's code is `e2a904b`. Its
+  push to `main` ran CI, run `38921099237`, `success`, 5 of 5 jobs; every
+  push to `main` since has passed CI too, the last at `d5509df` (run
+  `40151758881`). Step 7's condition, "`complete` once CI is green on the
+  pushed tree", is met.
+* This PLAN is `complete`, and its `docs/README.md` row says so. The tools
+  it built ran every step of 0020-PLAN and 0021-PLAN on three hosts.
+
+### Step 8 (A3): a failing gate names what failed
+
+*2026-10-25.* The owner approved A3 and this step the day they were
+written ("proceed"); A3 is `accepted`, and this PLAN `in-progress` until
+the step is pushed and CI is green.
+
+* **`gates.py`:** `FAIL_LINES`, A3 item 1's five patterns, and
+  `FAIL_QUOTE = 40`. `_run_one` gives a failing gate's output to
+  `_failed`, which quotes the failure lines before the last `TAIL` lines,
+  at most `FAIL_QUOTE`, with `… N more failure lines` past them, then the
+  tail. A passing gate quotes by its `quote` patterns, as before. The
+  module's docstring says so.
+* **Found while writing the patterns:** A3 item 1 first gave a
+  position as `^\s+\S+\.go:\d+:\d+:`, indented; `go vet`, the compiler
+  and golangci-lint print theirs at the start of the line. The pattern is
+  `^\s*…`, and A3 says so.
+* **Tests** (`tools/verify/tests/test_gates.py`, `TestFailureLines`, 62
+  to 67 tests): `test_an_early_failure_is_named`,
+  `test_a_failure_line_in_the_tail_is_quoted_once`,
+  `test_the_failure_lines_are_limited`,
+  `test_a_panic_and_a_position_are_quoted` and
+  `test_a_passing_gate_quotes_only_its_quote_lines`. Before the change,
+  three failed, each quoting only the `ok` lines, as D3's run did, or
+  finding no `FAIL_QUOTE`; the other two hold what the change must not
+  break, and mutations 8.4 and 8.5 show them failing.
+* **Mutations** through `tools.verify mutate`, 6 killed of 6:
+
+  | Mutation | Killed by |
+  | :--- | :--- |
+  | 8.1 the failure lines are not quoted | `test_an_early_failure_is_named`: the quoted lines start `ok  \tpkg/p16` |
+  | 8.2 `--- FAIL` is not a failure line | `test_an_early_failure_is_named`: the first quoted line is the test's message |
+  | 8.3 the limit is ignored | `test_the_failure_lines_are_limited`: `'--- FAIL: Test40 (0.00s)' != '… 10 more failure lines'` |
+  | 8.4 a passing gate quotes its failure lines | `test_a_passing_gate_quotes_only_its_quote_lines`: `['--- FAIL: TestPlanted (0.00s)', 'Ran 3 tests', 'FAIL'] != ['Ran 3 tests']` |
+  | 8.5 a failure line in the tail is quoted twice | `test_a_failure_line_in_the_tail_is_quoted_once`: `2 != 1` |
+  | 8.6 `panic:` is not a failure line | `test_a_panic_and_a_position_are_quoted`: the `panic:` line is missing |
+
+* **Acceptance,** on a scratch clone with this step's two files and a
+  test planted in `command` that fails: `gates --only lc-all-c` exited 1
+  on macOS (67 s) and through `remote windows` from the clone (100 s).
+  Each quoted `--- FAIL: TestPlantedFailure (0.00s)`, its message, and
+  `FAIL` with the `command` package, ahead of the 14 `ok` lines from
+  `layout` on and the last `FAIL`: the same 15 lines D3's run left, which
+  had hidden the failing package.
+* **Checks:** `python3 -m unittest discover -s tools -t .` "Ran 67
+  tests", OK, under Python 3.14 and 3.12; `py_compile` over `tools/`'s 25
+  files; `tools-tests` through `remote`: "Ran 67 tests" on the Linux
+  host (14 s) and the Windows host (20 s); `markdownlint` and `scan`
+  clean.
+* **Close-out:** this PLAN becomes `complete` again once CI is green on
+  the pushed tree, which is the owner's to push.
+
+### Step 9 (A4): the markdownlint gate runs the Makefile's pin
+
+*2026-10-30.* The owner chose A4 when 0024-PLAN-terminal-text-and-convention-opt-outs.md
+Step 1's Linux gates failed `markdownlint` ("Pin the gate via make
+(Recommended)"). A4 is `accepted`.
+* **`gates.py`:** the `markdownlint` gate runs `("make", "markdownlint")`,
+  with a comment naming A4.
+* **Test:** `test_markdownlint_runs_the_makefiles_pin`, in
+  `TestDefaultGates`. Run on the gate as it was, it failed:
+  `('npx', '--no-install', 'markdownlint-cli2')` against
+  `('make', 'markdownlint')`, "FAILED (failures=1)".
+* **Mutation,** through `tools.verify mutate`, 1 killed of 1:
+
+  | Mutation | Killed by |
+  | :--- | :--- |
+  | 9.1 the gate runs `npx --no-install markdownlint-cli2` again | `test_markdownlint_runs_the_makefiles_pin`: "Tuples differ: ('npx', '--no-install', 'markdownlint-cli2') != ('make', 'markdownlint')" |
+
+* **Acceptance:** `remote linux`, for 0024's Step 1, ran the gates with
+  this change. `markdownlint: exit=0 (4s)`, "Summary: 0 issues in 0
+  files", where the run before it had failed; "gates: 21 passed, 0 failed,
+  1 skipped in 1128s".
+* **Checks:**
+  * `python3 -m unittest discover -s tools -t .`: "Ran 68 tests", OK,
+    under Python 3.14 and 3.12;
+  * `tools.verify scan`: clean.
+* **Close-out:** as Step 8's, once CI is green on the pushed tree.
+
+Step 9 was committed by the owner with 0024's terminal Step 1, as `d234bfa`.
+
+### Step 10 (A5): a `perf` gate, run only by name
+
+*2026-10-30.* The owner approved 0023-MADR A12 and its Step 7c: "approve
+A12 and 7c, issue 13 first, proceed". A12 item 7 names this gate, so A5 is
+`accepted` with it.
+
+* **`gates.py`:** the `perf` gate, `go test -tags perf -run ^TestPerf
+  -count=1 -v ./...` with `GOWORK=off`, quoting "per op", not in the
+  default list, with a comment naming A5.
+* **Tests:**
+  * `test_perf_runs_the_tagged_tests`: the gate's arguments, environment,
+    default and quote.
+  * `REPEATS` gains `perf`, so `test_the_default_list` holds it out of the
+    default run and in `--only`'s.
+  * Run before the gate existed: "FAILED (failures=1, errors=2)", "'perf'
+    not found".
+* **Mutations,** through `tools.verify mutate`, 2 killed of 2:
+
+  | Mutation | Killed by |
+  | :--- | :--- |
+  | 10.1 the gate in the default list | `test_the_default_list`: "Items in the first set but not the second" |
+  | 10.2 the `perf` tag dropped | `test_perf_runs_the_tagged_tests`: "Tuples differ: ('go', 'test', '-run', …" |
+
+* **Acceptance:** `gates --only perf` on this tree: "perf: exit=0 (11s)",
+  "1 passed, 0 failed, 0 skipped". No `perf` test exists yet;
+  0023-PLAN Step 7c's runs on the three hosts are the gate's first use.
+* **Checks:** `python3 -m unittest discover -s tools -t .`: "Ran 69
+  tests", OK, under Python 3.14 and 3.12; `tools.verify scan`: clean.
+* **Close-out:** as Step 8's, once CI is green on the pushed tree.
+
+### Close-out of Steps 8 to 10 (2026-10-31)
+
+* Steps 8, 9 and 10 were each to close once CI was green on the pushed
+  tree. `main` at `b8a2021` carries all three (Step 10 as `ef628ce`), and
+  its CI run, 41157446810, passed `modules`, `gates`, and `test` on macOS
+  15, Ubuntu 24.04 and Windows 2025. The tag `v2.7.0` at the same commit
+  passed run 41159317505.
+* **Steps 8 to 10 complete, 2026-10-31.** The PLAN stays `in-progress`
+  for Step 11, proposed.
+
+### Step 11: a failing script test names its case (2026-10-31)
+
+*Approved 2026-10-31:* the owner said "committed, approved to proceed"
+after A6 and this step were committed (`3039804`).
+
+**What changed:**
+
+* `tools/verify/gates.py`: `FAIL_LINES` gains `^\s+FAIL \S`, a script
+  harness's failing case, and `^ERROR: \S`, a unittest test that raised,
+  each with a comment naming what prints it; the module's docstring says
+  a failing gate quotes them.
+* `tools/verify/tests/test_gates.py`, in `TestFailureLines`:
+  `test_a_harness_failure_is_named`, `test_a_unittest_error_is_named`,
+  `test_a_passing_gate_does_not_quote_a_harness_failure` and
+  `test_failed_and_a_word_fail_are_not_failure_lines`.
+
+**Seen failing,** through `tools.verify mutate` on scratch copies, 4
+killed of 4:
+
+| Mutation | Killed by |
+| :--- | :--- |
+| 11.1 `^\s+FAIL \S` dropped | `test_a_harness_failure_is_named`: "Lists differ: ['ok  \tpkg/p16\t0.1s', … != ['  FAIL c: want 1, got 2', …" |
+| 11.2 `^ERROR: \S` dropped | `test_a_unittest_error_is_named`: "Lists differ: ['ok  \tpkg/p16\t0.1s', … != ['ERROR: test_x (m.T)', …" |
+| 11.3 `^\s+FAIL \S` as `^\s*FAIL` | `test_failed_and_a_word_fail_are_not_failure_lines`: "Lists differ: ['FAILED (failures=1)', '  FAILED (failures[…" |
+| 11.4 a passing gate quotes the two new patterns too | `test_a_passing_gate_does_not_quote_a_harness_failure`: "Lists differ: ['  FAIL c: want 1, got 2', 'ERROR: test_x (m.T)', 'Ran 3 tests'] != ['Ran 3 tests']" |
+
+11.4 is added to the step's three: no mutation of the three makes the
+passing-gate test fail, and a test is unused until it has been seen to.
+It changes no file of the step's scope.
+
+**Acceptance,** on a scratch clone of `b25090c` with the step's two
+files, and `check("planted A6 case", 1, 2)` put ahead of
+`scripts/check_records_test.py`'s cases, about 40 lines before its end:
+
+* `gates --only script-test-check_records` on macOS: exit 1, its first
+  quoted line "  FAIL planted A6 case: want 1, got 2", then the 15 lines
+  of the tail, ending "check_records_test: 33 passed, 1 failed".
+* `remote windows -- --only script-test-check_records`, from the clone:
+  the same lines, exit 1.
+* The control, the clone's `gates.py` put back to `HEAD`'s, on macOS: the
+  quoted lines begin at "  ok   a missing anchor", and the planted case
+  is not among them.
+
+**The flake** (A6 item 2):
+`remote windows -- --only script-test-check_ci_filters`, from the tree:
+ten passed, each "check_ci_filters_test: 42 passed, 0 failed", in 104 to
+137 s. The case of D30's one failure stays unknown; a later failure now
+names its case in the summary.
+
+**Checks:** `tools-tests`: "Ran 73 tests", OK, through the gate (Python
+3.14) and under Python 3.12.15. The documents' checks and the identifier
+scan: clean.
+
+**Not done here:** the owner's commit and push, and CI on the pushed
+tree, after which this step is complete and this PLAN `complete`.
+
+**CI.** The owner committed the step as `d1a32f4`. The owner pushed `main` at `d1a32f4`, after the disclosure guard, run
+over `6d4eac7`, `b25090c` and `d1a32f4`, exited 0. CI run 41218781073 passed:
+`modules`, `gates`, and `test` on macOS 15, Ubuntu 24.04 and Windows
+2025. Docs run 41218781118 passed.
+
+* **Step 11 complete, 2026-10-31.**
+* **This PLAN is complete, 2026-10-31.**

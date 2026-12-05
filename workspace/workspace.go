@@ -31,14 +31,15 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/maccavelli/go-tui-lib/command"
-	"github.com/maccavelli/go-tui-lib/glyph"
-	"github.com/maccavelli/go-tui-lib/internal/cells"
-	"github.com/maccavelli/go-tui-lib/internal/enum"
-	"github.com/maccavelli/go-tui-lib/internal/limits"
-	"github.com/maccavelli/go-tui-lib/keymap"
-	"github.com/maccavelli/go-tui-lib/layout"
-	"github.com/maccavelli/go-tui-lib/theme"
+	"github.com/maccavelli/go-tui-lib/v2/command"
+	"github.com/maccavelli/go-tui-lib/v2/glyph"
+	"github.com/maccavelli/go-tui-lib/v2/internal/cells"
+	"github.com/maccavelli/go-tui-lib/v2/internal/enum"
+	"github.com/maccavelli/go-tui-lib/v2/internal/limits"
+	"github.com/maccavelli/go-tui-lib/v2/keymap"
+	"github.com/maccavelli/go-tui-lib/v2/layout"
+	"github.com/maccavelli/go-tui-lib/v2/msgcat"
+	"github.com/maccavelli/go-tui-lib/v2/theme"
 )
 
 // pkgName is the package's name, as its enums' errors give it.
@@ -179,10 +180,15 @@ type Workspace struct {
 	bg       theme.Background // the background the terminal last reported
 	pinnedBg theme.Background // SetBackground's choice; Unknown follows bg
 	noQuery  bool             // WithoutBackgroundQuery
+	noOwn    bool             // WithoutOwnCommands
 	regions  []region         // the last frame's regions, top first, for hit testing
 	last     string           // the last frame
 	dirty    bool             // something changed since the last frame
 	drag     *drag
+	catalog  msgcat.Catalog // WithCatalog
+
+	noMouseFocus, noMouseResize bool          // WithoutMouseFocus, WithoutMouseResize
+	fallback                    FocusFallback // WithFocusFallback, or nil
 }
 
 // viewKind tells a pane's cached view from an overlay's: their IDs are
@@ -314,6 +320,16 @@ func clampSize(w, h int) (int, int) { return limits.Clamp(w, h) }
 // dark.
 func WithoutBackgroundQuery() Option { return optionFunc(func(w *Workspace) { w.noQuery = true }) }
 
+// WithoutOwnCommands stops a matched key running the workspace's own
+// commands in place: a workspace.* command is offered to a
+// CommandConsumer, else it comes back as a RequestMsg, as any other
+// command does. A program that registers Commands(w) in its registry then
+// runs them through its gate, auditor and middleware
+// (docs/decisions/0024-MADR-opt-in-and-opt-out-coverage.md D4). An
+// overlay that is an EscConsumer still takes workspace.overlay.close's key
+// first.
+func WithoutOwnCommands() Option { return optionFunc(func(w *Workspace) { w.noOwn = true }) }
+
 // WithChrome sets what is drawn around panes (default Borders).
 func WithChrome(c Chrome) Option { return optionFunc(func(w *Workspace) { w.chrome = c }) }
 
@@ -343,6 +359,39 @@ func WithState(s layout.State) Option { return optionFunc(func(w *Workspace) { w
 // WithoutMouse turns mouse handling off. It is on by default, and does
 // nothing until the program sets a mouse mode.
 func WithoutMouse() Option { return optionFunc(func(w *Workspace) { w.mouse = false }) }
+
+// WithoutMouseFocus keeps a click on a pane from focusing it. The click
+// still reaches the pane, and dragging a separator still resizes
+// (docs/decisions/0024-MADR-opt-in-and-opt-out-coverage.md D6).
+func WithoutMouseFocus() Option { return optionFunc(func(w *Workspace) { w.noMouseFocus = true }) }
+
+// WithoutMouseResize keeps a drag on a separator from resizing. A click on
+// a pane still focuses it, and the panes still get their mouse events
+// (docs/decisions/0024-MADR-opt-in-and-opt-out-coverage.md D6).
+func WithoutMouseResize() Option { return optionFunc(func(w *Workspace) { w.noMouseResize = true }) }
+
+// FocusFallback chooses where focus goes when the focused pane can take it
+// no longer, such as when it is hidden: lost is that pane, and ring the
+// focus ring as it is now, never empty. A pane outside ring is ignored,
+// and focus goes to ring's first, as it does without a FocusFallback
+// (docs/decisions/0024-MADR-opt-in-and-opt-out-coverage.md A1).
+type FocusFallback interface {
+	Fallback(lost layout.PaneID, ring []layout.PaneID) layout.PaneID
+}
+
+// FocusFallbackFunc is a function used as a FocusFallback.
+type FocusFallbackFunc func(lost layout.PaneID, ring []layout.PaneID) layout.PaneID
+
+// Fallback calls f.
+func (f FocusFallbackFunc) Fallback(lost layout.PaneID, ring []layout.PaneID) layout.PaneID {
+	return f(lost, ring)
+}
+
+// WithFocusFallback chooses where focus goes when the focused pane can take
+// it no longer. The default is the focus ring's first pane.
+func WithFocusFallback(f FocusFallback) Option {
+	return optionFunc(func(w *Workspace) { w.fallback = f })
+}
 
 // WithWidthMethod fixes how the workspace measures text, and stops it
 // following the terminal's mode 2027 report. By default it measures with
@@ -836,11 +885,22 @@ func (w *Workspace) resolve() tea.Cmd {
 	if !w.focusable(w.focus) {
 		if r := w.focusRing(); len(r) > 0 {
 			was := w.focusTarget()
-			w.focus = r[0]
+			w.focus = w.fallbackFrom(w.focus, r)
 			cmds = append(cmds, w.moveFocus(was))
 		}
 	}
 	return tea.Batch(cmds...)
+}
+
+// fallbackFrom is where focus goes from lost, which can take it no longer:
+// WithFocusFallback's choice when it is in ring, else ring's first.
+func (w *Workspace) fallbackFrom(lost layout.PaneID, ring []layout.PaneID) layout.PaneID {
+	if w.fallback != nil {
+		if id := w.fallback.Fallback(lost, slices.Clone(ring)); slices.Contains(ring, id) {
+			return id
+		}
+	}
+	return ring[0]
 }
 
 // chromeOf is pane id's chrome: its override, or the workspace's.

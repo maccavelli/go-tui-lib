@@ -5,10 +5,13 @@ this file. A repository-local `CLAUDE.md` / `.claude/rules/` / `.grok/rules/` /
 `.opencode/rules.md` wins only where it is more specific than this file.
 
 `go-tui-lib` is a shared Go library of terminal-UI code on the Charm v2 stack
-(`github.com/maccavelli/go-tui-lib`). It is a library only: no packaged
+(`github.com/maccavelli/go-tui-lib/v2`; `v1.13.0` was the last release at
+`github.com/maccavelli/go-tui-lib`,
+`docs/decisions/0020-MADR-charm-free-cores-glyphs-and-safetext.md` A4).
+It is a library only: no packaged
 binary. Each capability lives in its own top-level directory, with the
 package named after the directory; there is no root package. Unexported
-helpers shared between packages live under `internal/`. Requires Go 1.27.2.
+helpers shared between packages live under `internal/`. Requires Go 1.27.4.
 
 ## Dependencies
 
@@ -28,8 +31,13 @@ else (`docs/decisions/0005-MADR-terminal-capabilities-and-services.md`
 §1). `github.com/charmbracelet/x/term` is a direct requirement at the
 version Bubble Tea selects, and only `launch` may import it: the depguard
 rule `xterm` refuses it everywhere else
-(`docs/decisions/0013-MADR-cli-integration-helpers.md` §11). Any other
-module needs its own MADR.
+(`docs/decisions/0013-MADR-cli-integration-helpers.md` §11). `termkey`
+imports the standard library and `internal/enum`, and `safetext` the
+standard library, `glyph` and `internal/enum`, and nothing else: the
+depguard rules `termkeystd` and `safetextstd` refuse any other import,
+and `internal/conformance`'s `TestNarrowClosures` checks their closures
+(`docs/decisions/0021-MADR-termkey-closure-gate.md` N1 to N4, A1). Any
+other module needs its own MADR.
 
 Never import the Charm v1 paths `github.com/charmbracelet/bubbletea`,
 `github.com/charmbracelet/lipgloss` or `github.com/charmbracelet/bubbles`;
@@ -55,7 +63,9 @@ The framework examples under `testdata/frameworks` build in a temporary
 module outside the repository's modules (`make examples`). That module may
 require the tier-1 frameworks
 `docs/decisions/0014-MADR-native-integration-api.md` names (Cobra, Kong and
-urfave/cli); the library's modules never do.
+urfave/cli), and `golang.org/x/term` for the line-mode example's raw mode
+(`docs/decisions/0023-MADR-line-mode-components.md` A11); the library's
+modules never do.
 
 `go.mod` and `go.sum` change with the code that needs them: a requirement is
 added in the commit that adds its first import, and removed in the commit that
@@ -70,7 +80,7 @@ The repository holds more than one Go module
 
 | Module | Directory | Tags |
 | :--- | :--- | :--- |
-| `github.com/maccavelli/go-tui-lib` | `.` | `vX.Y.Z` |
+| `github.com/maccavelli/go-tui-lib/v2` | `.` | `vX.Y.Z`, from `v2.0.0` |
 | `github.com/maccavelli/go-tui-lib/stream/glamourmd` (planned) | `stream/glamourmd` | `stream/glamourmd/vX.Y.Z` |
 
 - **`go.work` lists every module** and is committed. It is for development
@@ -130,16 +140,24 @@ Every exported name follows these rules
 (`docs/decisions/0014-MADR-native-integration-api.md` W0). A record that
 needs an exception says so.
 
-1. **Deprecation.** A renamed function, type or constant keeps its old name
-   for one minor release, as a wrapper, a type alias or a constant marked
-   `// Deprecated: use X`, and is removed in the next minor release. A
-   renamed struct field keeps both fields for that release, and the code
-   reads the new field, falling back to the old. Release notes list every
-   deprecation and every removal.
+1. **Deprecation.** Within a major version nothing is removed or retyped.
+   A renamed function, type or constant keeps its old name, as a wrapper,
+   a type alias or a constant marked `// Deprecated: use X`, until the
+   next major version. A renamed struct field keeps both fields until
+   then, and the code reads the new field, falling back to the old. A
+   removal needs a major release and a record. Release notes list every
+   deprecation and every removal. Under `v0`, up to `v0.12.0`, a
+   deprecated name was removed in the next minor release
+   (`docs/decisions/0020-MADR-charm-free-cores-glyphs-and-safetext.md`
+   A4.2).
 2. **The API diff gate.** `make apicheck` compares each module's exported
    API with its previous tag, and fails on an incompatible change that
    `scripts/apicheck.allow` does not list. The PLAN that makes such a
-   change lists it there, in a block naming the PLAN. The release's
+   change lists it there, in a block naming the PLAN. A block is allowed
+   only in a PLAN whose release changes the major version, so a minor
+   release has 0 incompatible changes. Across a major boundary the base's
+   own import paths are moved to the tree's module path before the two
+   are compared, so only real changes are reported. The release's
    close-out removes the block: once the new tag is the base, apidiff no
    longer reports the change, and a listed line it does not report fails
    as stale.
@@ -186,10 +204,33 @@ needs an exception says so.
 
     `internal/conformance` fails on a package without it.
 11. **The toolchain floor.** The `go` line in each `go.mod`, today
-    1.27.2 (`docs/decisions/0016-MADR-go-1-27-2-for-go-2026-6604.md`),
+    1.27.4 (`docs/decisions/0028-MADR-raise-floor-and-toolchain-to-go-1-27-4.md`),
     moves only by a record. It moves to the newest patch of a
     release Go still supports, and the record names the features that need
     it.
+12. **Defaults are the program's to refuse**
+    (`docs/decisions/0024-MADR-opt-in-and-opt-out-coverage.md` D1).
+    Everything the library does on a program's behalf has a documented
+    default and a control a program can use without forking:
+    - a key it binds, a command it registers or runs, a query or mode it
+      sends to the terminal, a policy it applies, a goroutine or timer it
+      starts for the program, and text it shows a user: a `Without…`
+      option, a nil or zero value, or a hook that replaces it;
+    - a value a program may legitimately need otherwise, such as a
+      timeout, a size, a cap on the program's own data: a `With…` option,
+      whose zero or negative value keeps the default;
+    - a behaviour added after `v2.1.0` that writes to the terminal, acts on
+      the user's behalf, or runs a program's command: off until a `With…`
+      or `On…` option turns it on, unless its record says why it is on;
+    - every convenience built on a lower layer: that layer exported, so a
+      program does the convenience its own way.
+
+    The floors in `docs/guides/defaults.md` are the exceptions, each with
+    its reason: the process rules, the cleaning of untrusted text, the
+    bounds on untrusted input, grammars and protocols, a command's
+    declared danger and a handler's recovered panic. A record that adds a
+    default lists it there, with its control; `internal/conformance`'s
+    `TestDefaultsInventory` resolves every control the guide names.
 
 ## MADR and PLAN before mutating work
 
@@ -266,12 +307,19 @@ docs/reports/NNNN-GATES-short-slug.md
   (`docs/reports/0010-REPORT-nested-modules-and-adapter-sources.md`); a
   REPORT about nothing earlier takes the next.
 - **Next number** is the highest `NNNN` among all four kinds anywhere under
-  `docs/`, plus one. Never give a new decision a number already used,
-  never renumber an existing record, never leave a gap deliberately.
+  `docs/`, plus one: `python3 scripts/check_records.py --next` prints it.
+  Never give a new decision a number already used, never renumber an
+  existing record, never leave a gap deliberately.
 - Cite records by full filename, never by number alone. Cite another
   repository's record by repository and filename; a relative link cannot reach
   it.
 - `docs/README.md` indexes every record. Update it in the same change.
+- `make check-records` runs `scripts/check_records.py`. It fails on a
+  misnamed or misplaced record, a second MADR of a number, a PLAN with no
+  MADR, a GATES with no PLAN, a record with no row in the index's
+  "Records" table or a row that names another, and a broken relative link
+  or anchor in any tracked Markdown file outside `testdata`
+  (`docs/decisions/0022-MADR-align-docs-ci-and-disclosure-gates.md`).
 
 ## Pre-add checks
 
@@ -310,10 +358,12 @@ It ends with `scripts/go-modules.py --check`. Then:
   without `FILES`), it runs the API diff gate, `scripts/go-apicheck.py`.
   `GO_PRECHECK_SKIP_APICHECK=1` skips it offline.
 - **With no file list, or one that names a file under
-  `testdata/frameworks`,** it runs the examples gate,
-  `scripts/go-examples.py`. That gate builds the framework examples in a
-  temporary module, runs their cases, and compares the commands guide's
-  excerpts with them. `GO_PRECHECK_SKIP_EXAMPLES=1` skips it offline.
+  `testdata/frameworks` or a Go file that starts a `// guide:` region,**
+  it runs the examples gate, `scripts/go-examples.py`. That gate builds
+  the framework examples in a temporary module, runs their cases, and
+  compares each guide's excerpts with the regions they name, in those
+  programs or in a package's examples. `GO_PRECHECK_SKIP_EXAMPLES=1`
+  skips it offline.
 
 `make release-check` runs it over every module and file, before a tag.
 `golint` is not used: its checks are `revive`'s `exported`,
@@ -346,6 +396,16 @@ It also fails when:
 
 `make apicheck` and `make examples` run the API diff gate and the examples
 gate alone.
+
+Before staging a document, run the documents' checks, the line both
+workflows run ("CI routing"):
+
+```bash
+make markdownlint check-records docs-check disclosure-check
+```
+
+Before staging a workflow or a file under `scripts/`, also run
+`python3 scripts/check_ci_filters.py` and the tests of each script changed.
 
 Golden files are rewritten with `go test ./<pkg>/ -tuitest.update`, or
 across packages with `TUITEST_UPDATE=1 go test ./...`, and read before they
@@ -402,6 +462,42 @@ Nothing in `make`, CI or the commit gate runs it; CI only tests it.
   path; `tools/verify/verify.example.json` shows the shape with
   placeholders.
 
+## CI routing
+
+`.github/workflows/ci.yml` is the full CI. `.github/workflows/docs.yml`
+runs the documents' checks alone, for a push to `main` or a pull request
+that changes only documents
+(`docs/decisions/0019-MADR-skip-full-ci-for-docs-only-pushes.md`;
+`docs/decisions/0022-MADR-align-docs-ci-and-disclosure-gates.md`).
+
+- **The docs-safe paths** are `*.md` at the root, `docs/**/*.md`,
+  `.claude/**/*.md`, `.grok/**/*.md` and `.opencode/**/*.md`. CI's `push`
+  and `pull_request` ignore exactly these; Docs runs on them, on
+  `.markdownlint-cli2.jsonc` and on itself. A change to any other file, or
+  a mix, runs CI. A `v*` tag always runs CI: GitHub evaluates no path
+  filter for a tag push.
+- **Markdown that code reads is not docs-safe** unless its reader runs in
+  Docs. `command/testdata/**/*.md`, which `go test` reads, stays in CI.
+  `TestDefaultsInventory`, which reads `docs/guides/defaults.md` and the
+  records it cites, and the guides' excerpt check run in Docs through
+  `make docs-check`.
+- **Both workflows run one line,**
+  `make markdownlint check-records docs-check disclosure-check`. The
+  `Makefile` pins `markdownlint-cli2`; no workflow names it.
+- **`scripts/check_ci_filters.py`**, in CI's `gates` job, fails when:
+  - CI's two ignore lists differ, or CI gains a `paths` filter;
+  - CI loses its `push` to `main`, its `v*` tags or `pull_request`;
+  - Docs' paths are not CI's ignored paths plus its own two;
+  - an ignored pattern matches no tracked file;
+  - CI ignores a file under `testdata`, or a file a reader in `READERS`
+    reads while Docs does not run that reader;
+  - a Go literal names an ignored document that is neither a reader's
+    input nor listed in `NOT_READS`;
+  - the shared line or its pins drift between the workflows.
+
+  A new reader of a document is added to `READERS`, with its make target,
+  in the change that adds it.
+
 ## Identifiers
 
 Nothing committed carries a hostname, account name, org-internal path, or a
@@ -419,6 +515,11 @@ real-machine absolute path. Use placeholders (`<user>`, `/home/<user>/...`).
   ```
 
 - Never bypass it with `--no-verify`.
+- `make disclosure-check` (`scripts/check_disclosure.py`) is the portable
+  half, which both workflows run: it fails on a macOS, Linux or Windows
+  home path in any tracked file whose account is not a placeholder, and
+  prints only the file, line and kind. It holds no private pattern, and
+  does not replace the pre-push guard.
 
 ## Commits
 

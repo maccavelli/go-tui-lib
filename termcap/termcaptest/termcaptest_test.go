@@ -1,6 +1,7 @@
 package termcaptest
 
 import (
+	"errors"
 	"fmt"
 	"runtime"
 	"strings"
@@ -12,15 +13,16 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/maccavelli/go-tui-lib/layout"
-	"github.com/maccavelli/go-tui-lib/termcap"
-	"github.com/maccavelli/go-tui-lib/workspace"
+	"github.com/maccavelli/go-tui-lib/v2/layout"
+	"github.com/maccavelli/go-tui-lib/v2/termcap"
+	"github.com/maccavelli/go-tui-lib/v2/termcap/termcaptea"
+	"github.com/maccavelli/go-tui-lib/v2/workspace"
 )
 
 // app is the smallest program that embeds a prober: it quits through the
 // prober's Quit on StopMsg, as every program must.
 type app struct {
-	p         *termcap.Prober
+	p         *termcaptea.Prober
 	plainQuit bool // quit with tea.Quit, skipping the restore: only a mutation does this
 	schemes   []termcap.ColorSchemeMsg
 	waitFor   int // ColorSchemeMsg to see before quitting
@@ -28,7 +30,7 @@ type app struct {
 	quitting  bool // Quit was returned; it is returned once
 }
 
-func newApp(o ...termcap.Option) *app { return &app{p: termcap.NewProber(o...)} }
+func newApp(o ...termcap.Option) *app { return &app{p: termcaptea.NewProber(o...)} }
 
 func (a *app) Init() tea.Cmd { return a.p.Init() }
 
@@ -85,7 +87,7 @@ func TestEachProfile(t *testing.T) {
 		if !got.Complete || got.TimedOut {
 			t.Errorf("%s: Complete %v, TimedOut %v; want the sentinel", c.p.Name, got.Complete, got.TimedOut)
 		}
-		if got.Terminal.Value != c.terminal || got.Mux.Value != c.mux || got.Profile != c.profile {
+		if got.Terminal.Value != c.terminal || got.Mux.Value != c.mux || got.Profile != termcaptea.FromColorProfile(c.profile) {
 			t.Errorf("%s: Terminal %+v, Mux %+v, Profile %v; want %q, %v, %v", c.p.Name, got.Terminal, got.Mux, got.Profile, c.terminal, c.mux, c.profile)
 		}
 		if c.p.Background != nil && got.Dark.Value != c.dark {
@@ -175,9 +177,21 @@ func TestResetBeforeExit(t *testing.T) {
 	if got := strings.Join(modeEvents(term), ","); got != "set,reset" {
 		t.Fatalf("mode 2031: %s, want set after the probe and reset before exit", got)
 	}
-	seqs := term.Sequences()
-	if seqs[len(seqs)-1] != ansi.ResetModeLightDark {
-		t.Errorf("the last sequence before exit is %q, want the 2031 reset", seqs[len(seqs)-1])
+	// The reset is the last sequence the prober writes: no query, and no
+	// mode 2031 set, follows it. Bubble Tea's own teardown, such as 2004l
+	// and 25h, may come before or after it: tea flushes tea.Raw's bytes
+	// after its renderer's teardown, unless a render tick flushed them
+	// first (bubbletea v2.0.10 tty.go:33-35, tea.go:1441-1443;
+	// 0005-PLAN-terminal-capabilities-and-services.md, Step 4's amendment
+	// of 2026-10-25).
+	var last string
+	for _, s := range term.Sequences() {
+		if isQuery(s) || s == ansi.SetModeLightDark || s == ansi.ResetModeLightDark {
+			last = s
+		}
+	}
+	if last != ansi.ResetModeLightDark {
+		t.Errorf("the prober's last sequence before exit is %q, want the 2031 reset", last)
 	}
 
 	declined := NewTerminal(Kitty())
@@ -246,6 +260,32 @@ func TestSeqLen(t *testing.T) {
 		if got := seqLen(s); got != want {
 			t.Errorf("seqLen(%q) = %d, want %d", s, got, want)
 		}
+	}
+}
+
+// TestTerminalReply: Reply answers one sequence as Run's terminal does,
+// following the Kitty flags pushed and popped, so a replay of a program's
+// Sequences gets the program's replies.
+func TestTerminalReply(t *testing.T) {
+	term := NewTerminal(Kitty())
+	for i, c := range []struct{ seq, want string }{
+		{ansi.RequestPrimaryDeviceAttributes, "\x1b[?62;22c"},
+		{ansi.RequestKittyKeyboard, "\x1b[?0u"},
+		{"\x1b[>1u", ""},
+		{ansi.RequestKittyKeyboard, "\x1b[?1u"},
+		{"\x1b[>3u", ""},
+		{ansi.RequestKittyKeyboard, "\x1b[?3u"},
+		{"\x1b[<u", ""},
+		{ansi.RequestKittyKeyboard, "\x1b[?1u"},
+		{"\x1b[?25l", ""},
+		{"\x1b]11;?\x07", "\x1b]11;rgb:1e1e/1e1e/2e2e\x1b\\"},
+	} {
+		if got := term.Reply(c.seq); got != c.want {
+			t.Errorf("step %d: Reply(%q) = %q, want %q", i, c.seq, got, c.want)
+		}
+	}
+	if got := NewTerminal(DA1Only()).Reply(ansi.RequestKittyKeyboard); got != "" {
+		t.Errorf("a terminal without the protocol answered %q", got)
 	}
 }
 
@@ -369,5 +409,30 @@ func TestSetRunTimeout(t *testing.T) {
 	}
 	if DefaultRunTimeout != 10*time.Second {
 		t.Errorf("DefaultRunTimeout = %v", DefaultRunTimeout)
+	}
+}
+
+// TestReapKilled: the error a killed program returns is expected and
+// ignored; any other error is reported
+// (docs/decisions/0029-MADR-move-golangci-lint-to-v2-15-0.md).
+func TestReapKilled(t *testing.T) {
+	boom := errors.New("boom")
+	for _, c := range []struct {
+		name string
+		err  error
+		want []string
+	}{
+		{"nil", nil, nil},
+		{"killed", tea.ErrProgramKilled, nil},
+		{"killed with a cause", fmt.Errorf("%w: %w", tea.ErrProgramKilled, boom), nil},
+		{"unexpected", boom, []string{"silent: the program, killed after the timeout, also failed: boom"}},
+	} {
+		done := make(chan error, 1)
+		done <- c.err
+		tb := &fatalTB{}
+		reapKilled(tb, "silent", done)
+		if len(tb.msgs) != len(c.want) || (len(c.want) > 0 && tb.msgs[0] != c.want[0]) {
+			t.Errorf("%s: reported %q, want %q", c.name, tb.msgs, c.want)
+		}
 	}
 }
