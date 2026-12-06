@@ -18,6 +18,9 @@ NNNN-PLAN-slug.md, or docs/reports/NNNN-REPORT-slug.md or NNNN-GATES-slug.md
 * pairs: a number claimed by two MADRs, a PLAN with no MADR of its number,
   and a GATES with no PLAN of its number; several PLANs and REPORTs may
   share a number;
+* amendments: duplicate canonical `### A<number> (` headings in one MADR,
+  outside backtick or tilde code fences; Parallel headings, PLAN headings and
+  the same label in different MADRs do not collide;
 * index: docs/README.md's "Records" table has one row per record, whose
   number and kind are the file's and whose link names it, and no row for a
   file that is not a record;
@@ -54,8 +57,27 @@ INDEX_ROW = re.compile(r"^\|\s*(\d{4})\s*\|\s*(MADR|PLAN|REPORT|GATES)\s*\|.*?\]
 LINK = re.compile(r"\]\(([^)]+)\)")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 FENCE = re.compile(r"^\s*(```|~~~)")
+AMENDMENT = re.compile(r"^### A([1-9][0-9]*) \(")
 HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 HTML_ANCHOR = re.compile(r"<a\s+(?:[^>]*\s)?(?:id|name)\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE)
+
+
+def fence_start(line):
+    """The opening marker of a Markdown fence, or an empty string."""
+    text = line.lstrip(" ")
+    if len(line) - len(text) > 3 or not text or text[0] not in "`~":
+        return ""
+    n = len(text) - len(text.lstrip(text[0]))
+    return text[:n] if n >= 3 else ""
+
+
+def fence_close(line, marker):
+    """Whether line closes marker, with no shorter or different run."""
+    text = line.lstrip(" ")
+    if len(line) - len(text) > 3 or not text.startswith(marker):
+        return False
+    n = len(text) - len(text.lstrip(marker[0]))
+    return n >= len(marker) and not text[n:].strip(" \t")
 
 
 class Checker:
@@ -188,9 +210,33 @@ class Checker:
         return sorted(f for f in self.files
                       if f.endswith(".md") and "testdata" not in f.split("/")[:-1])
 
+    def check_amendments(self, rel):
+        seen = {}
+        fence = ""
+        for i, line in enumerate(self.read(rel) or [], 1):
+            if fence:
+                if fence_close(line, fence):
+                    fence = ""
+                continue
+            marker = fence_start(line)
+            if marker:
+                fence = marker
+                continue
+            m = AMENDMENT.match(line)
+            if not m:
+                continue
+            label = m.group(1)
+            if label in seen:
+                self.error(f"{rel}:{i}: duplicate amendment A{label}; first at line {seen[label]}")
+            else:
+                seen[label] = i
+
     def run(self):
         self.check_names()
         self.check_structure()
+        for f in self.records():
+            if RECORD.match(posixpath.basename(f)).group(2) == "MADR":
+                self.check_amendments(f)
         self.check_index()
         for f in self.markdown():
             self.check_links(f)

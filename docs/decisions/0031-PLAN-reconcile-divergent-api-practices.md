@@ -539,3 +539,38 @@ before its named test ran and produced a behavioral failure:
 FILES="palette/recents.go palette/recents_test.go"`, which reported `2
 file(s) clean in 1 module(s) (gofmt, golangci-lint, go vet, go test, go mod
 tidy, govulncheck)`. No P3 work has been executed.
+
+### P3 — Detect duplicate canonical amendment headings
+
+*2026-12-05, P2 close-out and P3 implementation.* P2 committed as `2d6c26f`.
+`Checker.run` now checks tracked MADR files for duplicate canonical `###
+A<number> (` labels, with a positive integer, and reports the duplicate and
+first line. PLAN headings, `Parallel A5`, nested A5.1, prose and identical
+labels in different MADRs are excluded. Backtick and tilde fences match by
+delimiter character, and a close must be at least the opening length. The
+implementation validates headings, not the truth of record prose.
+
+*Harness evidence.* `python -B scripts/check_records_test.py` reported 41
+passed, 0 failed. New cases cover a valid amendment, a duplicate with both
+locations, identical labels in two MADRs, PLAN exclusion, parallel/nested/
+prose exclusions, four-backtick and four-tilde fences containing shorter
+runs, and longer valid closes exposing a real duplicate. `python -B
+scripts/check_ci_filters.py` reported 0 problems. Both workflows already run
+`make markdownlint check-records docs-check disclosure-check`, so no workflow
+file changed.
+
+*Independent checker and disabled-harness proofs.* A scratch Git repository
+tracked exactly two `### A5 (...)` headings. The checker exited 1 with
+`docs/decisions/0001-MADR-first.md:5: duplicate amendment A5; first at line
+3`. Changing only the second to `### Parallel A5 (...)`, after reading the
+edit back, produced `check-records: 2 record(s), 3 Markdown file(s), 0
+error(s)`. Running the harness with `CHECK_RECORDS` naming a scratch checker
+whose duplicate loop was removed exited 1: 37 checks passed and the four
+duplicate-detection assertions failed, including `duplicate amendments exit
+1: want 1, got 0` and both longer-close cases. This proves the new harness
+cases fail when detection is absent.
+
+*Final documentation checks.* `make markdownlint check-records docs-check
+disclosure-check` exited 0: 25 files linted with 0 issues, 69 records and 87
+Markdown files with 0 errors, 20 guide excerpts clean, defaults inventory
+passed, and 1,218 tracked files with 0 findings. No P4 work has been executed.

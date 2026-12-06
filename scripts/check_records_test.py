@@ -254,12 +254,106 @@ def case8(_work):
     check("this repository is clean", (0, []), (code, errors(out)))
 
 
+def case9(work):
+    # 9. Canonical amendment headings collide only within one MADR and only
+    # outside fences. Parallel, nested, prose and PLAN headings do not count.
+    valid = "# First\n\n### A5 (2026-01-01): one\n"
+    d = tree(os.path.join(work, "amendment-valid"), {MADR: valid})
+    code, out = run(d)
+    check("one canonical amendment exits 0", (0, []), (code, errors(out)))
+
+    duplicate = "# First\n\n### A5 (2026-01-01): first\n\n### A5 (2026-01-02): second\n"
+    d = tree(os.path.join(work, "amendment-duplicate"), {MADR: duplicate})
+    code, out = run(d)
+    check("duplicate amendments exit 1", 1, code)
+    check("duplicate names both locations", [
+        "docs/decisions/0001-MADR-first.md:5: duplicate amendment A5; first at line 3",
+    ], errors(out))
+
+    other = "docs/decisions/0003-MADR-other.md"
+    d = tree(os.path.join(work, "amendment-two-madrs"), {
+        MADR: valid,
+        other: valid,
+        "docs/README.md": INDEX.replace(
+            "\n\n## Guides",
+            "\n| 0003 | MADR | [Other](decisions/0003-MADR-other.md) | accepted |\n\n## Guides",
+        ),
+    })
+    code, out = run(d)
+    check("A5 in different MADRs exits 0", (0, []), (code, errors(out)))
+
+    plan_with_duplicates = ("# First, built\n\n## Steps\n\n### The `plan`: step 1\n\n"
+                            "See [guide](../guides/g.md#usage-1).\n\n" + duplicate)
+    d = tree(os.path.join(work, "amendment-plan"), {PLAN: plan_with_duplicates})
+    code, out = run(d)
+    check("duplicate PLAN headings exit 0", (0, []), (code, errors(out)))
+
+    fences = """# First
+
+### A5 (2026-01-01): only canonical
+
+### Parallel A5 (historical)
+
+#### A5.1 (nested)
+
+A5 (ordinary prose)
+
+````md
+```
+### A5 (inside a four-backtick fence)
+### A5 (still inside)
+````
+
+~~~~md
+~~~
+### A5 (inside a four-tilde fence)
+### A5 (still inside)
+~~~~
+"""
+    d = tree(os.path.join(work, "amendment-valid-fences"), {MADR: fences})
+    code, out = run(d)
+    check("parallel nested prose and fenced headings exit 0", (0, []), (code, errors(out)))
+
+    longer_backtick = """# First
+
+### A5 (2026-01-01): first
+
+```md
+### A5 (inside)
+````
+
+### A5 (2026-01-02): after a longer close
+"""
+    d = tree(os.path.join(work, "amendment-longer-backtick-close"), {MADR: longer_backtick})
+    code, out = run(d)
+    check("a longer backtick close exposes a duplicate", [
+        "docs/decisions/0001-MADR-first.md:9: duplicate amendment A5; first at line 3",
+    ], errors(out))
+
+    longer_tilde = """# First
+
+### A5 (2026-01-01): first
+
+~~~md
+### A5 (inside)
+~~~~
+
+### A5 (2026-01-02): after a longer close
+"""
+    d = tree(os.path.join(work, "amendment-longer-tilde-close"), {MADR: longer_tilde})
+    code, out = run(d)
+    check("a longer tilde close exposes a duplicate", [
+        "docs/decisions/0001-MADR-first.md:9: duplicate amendment A5; first at line 3",
+    ], errors(out))
+
+
 def main():
     work = tempfile.mkdtemp(prefix="check-records-test-")
     try:
         for title, fn in [
             ("1 clean", case1), ("2 names", case2), ("3 pairs", case3), ("4 index", case4),
-            ("5 links", case5), ("6 untracked", case6), ("7 next", case7), ("8 this repository", case8),
+            ("5 links", case5), ("6 untracked", case6), ("7 next", case7),
+            ("9 amendments", case9), ("8 this repository", case8),
         ]:
             print(title, flush=True)
             case(title, fn, work)
