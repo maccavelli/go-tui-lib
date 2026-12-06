@@ -574,3 +574,66 @@ cases fail when detection is absent.
 disclosure-check` exited 0: 25 files linted with 0 issues, 69 records and 87
 Markdown files with 0 errors, 20 guide excerpts clean, defaults inventory
 passed, and 1,218 tracked files with 0 findings. No P4 work has been executed.
+
+### P4 — Final verification and handoff
+
+*2026-12-06, Windows checks started; phase not closed.* P3 is `89a6453`.
+`HEAD` is `89a645360a7c2d676febe165de92bd042a2a8721`. `origin/HEAD` still
+names `origin/main` at `2928c3d3a83afae4acf050e8e8b74dfb272a6029`. The
+worktree was clean before this entry. This phase is not complete, this PLAN
+stays `in-progress`, and its index row is unchanged. No push, tag or branch
+change. No check below that did not exit 0 is treated as passed.
+
+*Windows commands that exited 0.* Each was run on its own. Toolchain:
+go1.27.4 windows/amd64, golangci-lint 2.15.0.
+
+* `python -B scripts/check_records_test.py`: 41 passed, 0 failed.
+* `python -B scripts/check_ci_filters.py`: 0 problems.
+* `make markdownlint check-records docs-check disclosure-check`: 25 files
+  linted, 0 issues; 69 records and 87 Markdown files, 0 errors; 20 excerpts
+  clean; `TestDefaultsInventory` passed; 1,218 tracked files, 0 findings.
+* `GOWORK=off go test ./... -count=1`: every package `ok`.
+  `internal/limits` has no test files.
+* `GOWORK=off go test -race ./palette ./keymap ./termsvc ./workspace
+  -count=1`: all four packages `ok`.
+* `make apicheck`: `against v2.12.1, 0 incompatible change(s)` and
+  `apicheck: clean`.
+* `go test ./... -count=1` with `GOWORK` set to this repository's `go.work`:
+  every package `ok`.
+* The pieces `scripts/go-precheck.py` runs, each exit 0: `gofmt -l` on the
+  tracked Go files printed nothing; golangci-lint for `linux`, `darwin` and
+  `windows` reported `0 issues` each; `GOWORK=off go vet ./...`;
+  `GOWORK=off go mod tidy -diff`; `GOWORK=off govulncheck ./...` printed
+  `No vulnerabilities found.`; `python -B scripts/go-modules.py --check`;
+  `python -B scripts/go-examples.py` printed `47 case(s) run`, `20
+  excerpt(s) checked` and `examples: clean`.
+
+*`make release-check` did not complete.* The combined command was started.
+The session harness stopped it at 600 seconds. Its log contained only
+`go-precheck: module . (518 file(s))`. That is not an exit status of 0, and
+the gate is not passed. A later `go test -json -timeout 240s
+./internal/conformance/`, with a fresh build cache, wrote `PASS` and `ok
+... 176.574s`, then did not return to the shell before the harness stopped
+it at 360 seconds. The required `-count=1` suite had already passed. The
+hang, if it is a hang, is after the tests pass, while the cache-enabled
+`go test` is still running.
+
+*Linux remote and the identifier scan did not run.* The local `verify.json`
+that `tools.verify` reads is absent. `python -B -m tools.verify scan --base
+origin/main` and `python -B -m tools.verify remote linux --label 0031-linux
+-- --only race,release-check` each exited 2 with `no config`. Neither is
+passed.
+
+*Disclosure guard.* The repository pre-push guard was run over
+`refs/heads/main` from `2928c3d` to `89a6453` against the GitHub origin URL.
+It exited 0 with no findings. The portable `make disclosure-check` result is
+the 1,218-file pass above.
+
+*macOS was not run.* This session is Windows. The plan requires a local run
+on the macOS host and forbids substituting SSH or cross-compilation. That
+run has not happened. It is not passed.
+
+*Stopped.* P4 stays open until the release-check command, the Linux run and
+the macOS run each have an observed result, and the owner authorizes the
+close-out commit on `main`. The 0030 C1–C5 continuation remains unapproved
+and has not been started.
