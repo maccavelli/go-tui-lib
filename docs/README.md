@@ -76,6 +76,8 @@ it was when they were written
 | 0029 | PLAN | [Implement the golangci-lint v2.15.0 move](decisions/0029-PLAN-move-golangci-lint-to-v2-15-0.md) | in-progress |
 | 0030 | MADR | [Hold the exported API to the Go library practices: a runnable example in every package, a stated zero value and concurrency contract on every stateful type, named errors, one logger shape, and no package state, enforced by `internal/conformance`](decisions/0030-MADR-go-library-api-practices.md) | accepted |
 | 0030 | PLAN | [Implement the Go library practices: a runnable example in every package, stated contracts, named errors, one logger shape, no package state, and the checks that keep them](decisions/0030-PLAN-go-library-api-practices.md) | in-progress |
+| 0031 | MADR | [Reconcile the parallel API-practices work with the released v2 library](decisions/0031-MADR-reconcile-divergent-api-practices.md) | accepted |
+| 0031 | PLAN | [Implement the reconciliation of the parallel API-practices work with v2](decisions/0031-PLAN-reconcile-divergent-api-practices.md) | in-progress |
 
 ## I want to…
 
