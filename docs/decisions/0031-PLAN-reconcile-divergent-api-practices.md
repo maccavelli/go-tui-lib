@@ -608,15 +608,22 @@ go1.27.4 windows/amd64, golangci-lint 2.15.0.
   `python -B scripts/go-examples.py` printed `47 case(s) run`, `20
   excerpt(s) checked` and `examples: clean`.
 
-*`make release-check` did not complete.* The combined command was started.
-The session harness stopped it at 600 seconds. Its log contained only
-`go-precheck: module . (518 file(s))`. That is not an exit status of 0, and
-the gate is not passed. A later `go test -json -timeout 240s
+*`make release-check` did not complete in this session.* The combined
+command was started. The session harness stopped it at 600 seconds. Its log
+contained only `go-precheck: module . (518 file(s))`. That attempt has no
+exit status of 0. A later `go test -json -timeout 240s
 ./internal/conformance/`, with a fresh build cache, wrote `PASS` and `ok
 ... 176.574s`, then did not return to the shell before the harness stopped
-it at 360 seconds. The required `-count=1` suite had already passed. The
-hang, if it is a hang, is after the tests pass, while the cache-enabled
-`go test` is still running.
+it at 360 seconds. The required `-count=1` suite had already passed.
+
+*2026-12-06, owner ran the combined gate.* The owner reported that
+`make release-check` passed in their own terminal, which is not subject to
+this session's 600-second stop. This session did not capture that command's
+output or exit status, so the record attributes the pass to the owner and
+does not quote a summary line it did not see. A repeat started here was
+stopped again at 600 seconds with the same one-line log; that repeat is not
+a second pass and does not contradict the owner's report. The Windows
+release gate is accepted on the owner's report. Linux and macOS remain open.
 
 *Linux remote and the identifier scan did not run.* The local `verify.json`
 that `tools.verify` reads is absent. `python -B -m tools.verify scan --base
@@ -633,7 +640,7 @@ the 1,218-file pass above.
 on the macOS host and forbids substituting SSH or cross-compilation. That
 run has not happened. It is not passed.
 
-*Stopped.* P4 stays open until the release-check command, the Linux run and
-the macOS run each have an observed result, and the owner authorizes the
-close-out commit on `main`. The 0030 C1–C5 continuation remains unapproved
-and has not been started.
+*Stopped.* The Windows release gate is the owner's reported pass, recorded
+above. P4 stays open until the Linux run and the macOS run each have an
+observed result, and the owner authorizes the close-out commit on `main`.
+The 0030 C1–C5 continuation remains unapproved and has not been started.
