@@ -56,7 +56,8 @@ var ErrRecentsVersion = errors.New("palette: unknown recents version")
 // their IDs (0008-MADR §6, A3 items 5, 7 and 10). Each use adds 1 to a
 // hit's score, which halves every half-life; the score is worked out when
 // it is read, so no timer runs. It keeps IDs only, never a hit's arguments.
-// It is safe for use from more than one goroutine.
+// The zero value is an empty Frecency with the default half-life and maximum,
+// ready to use. It is safe for concurrent use.
 type Frecency struct {
 	halfLife time.Duration
 	max      int
@@ -107,6 +108,19 @@ func NewFrecency(opts ...FrecencyOption) *Frecency {
 	return f
 }
 
+// initLocked gives the zero value NewFrecency's defaults. f.mu is held.
+func (f *Frecency) initLocked() {
+	if f.halfLife <= 0 {
+		f.halfLife = DefaultHalfLife
+	}
+	if f.max < 1 {
+		f.max = DefaultMaxEntries
+	}
+	if f.entries == nil {
+		f.entries = map[string]frecent{}
+	}
+}
+
 // Record counts one use of id now. An empty ID, or one longer than 1024
 // bytes, is not kept.
 func (f *Frecency) Record(id string) {
@@ -116,6 +130,7 @@ func (f *Frecency) Record(id string) {
 	now := time.Now().UTC()
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.initLocked()
 	f.entries[id] = frecent{score: f.decayed(f.entries[id], now) + 1, at: now}
 	f.trim(now)
 }
@@ -236,6 +251,7 @@ func (f *Frecency) ReadFrom(r io.Reader) (int64, error) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.initLocked()
 	f.entries = entries
 	f.trim(time.Now())
 	return n, nil

@@ -2,10 +2,14 @@ package palette
 
 import (
 	"bytes"
+	json "encoding/json/v2"
 	"errors"
+	"fmt"
+	"io"
 	"math"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -226,6 +230,247 @@ func TestFrecencyJSON(t *testing.T) {
 		}
 		if small.Score("b") == 0 || small.Score("a") != 0 {
 			t.Fatalf("WithMaxEntries(1) kept a %v, b %v; want b alone", small.Score("a"), small.Score("b"))
+		}
+	})
+}
+
+func zeroFrecencyWrite(t *testing.T, f *Frecency) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	n, err := f.WriteTo(&b)
+	if err != nil {
+		t.Fatalf("WriteTo: %v", err)
+	}
+	if n != int64(b.Len()) {
+		t.Fatalf("WriteTo wrote %d bytes, buffer has %d", n, b.Len())
+	}
+	return b.Bytes()
+}
+
+func zeroFrecencyRead(t *testing.T, f *Frecency, data []byte) {
+	t.Helper()
+	n, err := f.ReadFrom(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("ReadFrom: %v", err)
+	}
+	if n != int64(len(data)) {
+		t.Fatalf("ReadFrom read %d bytes, input has %d", n, len(data))
+	}
+}
+
+func zeroFrecencyLargeDoc(t *testing.T) []byte {
+	t.Helper()
+	doc := recentsFile{Version: recentsVersion, Entries: make([]recentsEntry, DefaultMaxEntries+1)}
+	at := time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)
+	for i := range doc.Entries {
+		doc.Entries[i] = recentsEntry{ID: fmt.Sprintf("%03d", i), Score: 1, At: at}
+	}
+	data, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatalf("marshal fixture: %v", err)
+	}
+	return append(data, '\n')
+}
+
+func TestFrecencyZeroEmptyAndInvalidIDs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var zero Frecency
+		constructed := NewFrecency()
+		long := strings.Repeat("x", maxRecentID+1)
+		for name, f := range map[string]*Frecency{"zero": &zero, "constructed": constructed} {
+			if got := f.Score("missing"); got != 0 {
+				t.Errorf("%s Score(missing) = %v; want 0", name, got)
+			}
+		}
+		for _, id := range []string{"", long} {
+			zero.Record(id)
+			constructed.Record(id)
+			if got := zero.Score(id); got != 0 {
+				t.Errorf("zero Score(%q) = %v; want 0", id, got)
+			}
+			if got := constructed.Score(id); got != 0 {
+				t.Errorf("constructed Score(%q) = %v; want 0", id, got)
+			}
+		}
+		if got, want := zeroFrecencyWrite(t, &zero), zeroFrecencyWrite(t, constructed); !bytes.Equal(got, want) {
+			t.Fatalf("empty writes differ:\nzero:       %s\nconstructed: %s", got, want)
+		}
+	})
+}
+
+func TestFrecencyZeroRecordDefaults(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var zero Frecency
+		constructed := NewFrecency()
+		zero.Record("a")
+		constructed.Record("a")
+		for name, f := range map[string]*Frecency{"zero": &zero, "constructed": constructed} {
+			if got := f.Score("a"); !near(got, 1) {
+				t.Fatalf("%s initial score = %v; want 1", name, got)
+			}
+		}
+		time.Sleep(DefaultHalfLife)
+		for name, f := range map[string]*Frecency{"zero": &zero, "constructed": constructed} {
+			if got := f.Score("a"); !near(got, 0.5) {
+				t.Fatalf("%s score after one half-life = %v; want 0.5", name, got)
+			}
+			f.Record("a")
+		}
+		time.Sleep(DefaultHalfLife)
+		for name, f := range map[string]*Frecency{"zero": &zero, "constructed": constructed} {
+			if got := f.Score("a"); !near(got, 0.75) {
+				t.Fatalf("%s score after another half-life = %v; want 0.75", name, got)
+			}
+		}
+		if got, want := zeroFrecencyWrite(t, &zero), zeroFrecencyWrite(t, constructed); !bytes.Equal(got, want) {
+			t.Fatalf("writes differ:\nzero:       %s\nconstructed: %s", got, want)
+		}
+	})
+}
+
+func TestFrecencyZeroMaxEntriesAndTieOrder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var zero Frecency
+		constructed := NewFrecency()
+		for i := range DefaultMaxEntries {
+			id := fmt.Sprintf("%03d", i)
+			zero.Record(id)
+			constructed.Record(id)
+		}
+		if len(zero.entries) != DefaultMaxEntries || len(constructed.entries) != DefaultMaxEntries {
+			t.Fatalf("entry counts at maximum: zero %d, constructed %d", len(zero.entries), len(constructed.entries))
+		}
+		if got, want := zeroFrecencyWrite(t, &zero), zeroFrecencyWrite(t, constructed); !bytes.Equal(got, want) {
+			t.Fatalf("writes at maximum differ:\nzero:       %s\nconstructed: %s", got, want)
+		}
+		zero.Record("500")
+		constructed.Record("500")
+		for name, f := range map[string]*Frecency{"zero": &zero, "constructed": constructed} {
+			if len(f.entries) != DefaultMaxEntries {
+				t.Errorf("%s entries beyond maximum = %d; want %d", name, len(f.entries), DefaultMaxEntries)
+			}
+			if got := f.Score("500"); got != 0 {
+				t.Errorf("%s greatest tied ID scores %v; want it dropped", name, got)
+			}
+			if got := f.Score("499"); !near(got, 1) {
+				t.Errorf("%s last kept ID scores %v; want 1", name, got)
+			}
+		}
+		if got, want := zeroFrecencyWrite(t, &zero), zeroFrecencyWrite(t, constructed); !bytes.Equal(got, want) {
+			t.Fatalf("writes beyond maximum differ:\nzero:       %s\nconstructed: %s", got, want)
+		}
+	})
+}
+
+func TestFrecencyZeroReadFromAndFailedRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		data := zeroFrecencyLargeDoc(t)
+		var zero Frecency
+		constructed := NewFrecency()
+		zeroFrecencyRead(t, &zero, data)
+		zeroFrecencyRead(t, constructed, data)
+		for name, f := range map[string]*Frecency{"zero": &zero, "constructed": constructed} {
+			if len(f.entries) != DefaultMaxEntries {
+				t.Errorf("%s entries after read = %d; want %d", name, len(f.entries), DefaultMaxEntries)
+			}
+			if got := f.Score("500"); got != 0 {
+				t.Errorf("%s greatest tied ID scores %v after read; want dropped", name, got)
+			}
+			if got := f.Score("499"); !near(got, 1) {
+				t.Errorf("%s last kept ID scores %v after read; want 1", name, got)
+			}
+			f.Record("000-new")
+			if got := f.Score("000-new"); !near(got, 1) {
+				t.Errorf("%s subsequent record scores %v; want 1", name, got)
+			}
+		}
+		time.Sleep(DefaultHalfLife)
+		for name, f := range map[string]*Frecency{"zero": &zero, "constructed": constructed} {
+			if got := f.Score("000-new"); !near(got, 0.5) {
+				t.Errorf("%s subsequent score after half-life = %v; want 0.5", name, got)
+			}
+		}
+		if got, want := zeroFrecencyWrite(t, &zero), zeroFrecencyWrite(t, constructed); !bytes.Equal(got, want) {
+			t.Fatalf("round-trip writes differ:\nzero:       %s\nconstructed: %s", got, want)
+		}
+		beforeZero := zeroFrecencyWrite(t, &zero)
+		beforeConstructed := zeroFrecencyWrite(t, constructed)
+		invalid := []byte(`{"version":1,"entries":[{"id":"bad","score":0}]}` + "\n")
+		if _, err := zero.ReadFrom(bytes.NewReader(invalid)); err == nil {
+			t.Error("zero accepted an invalid read")
+		}
+		if _, err := constructed.ReadFrom(bytes.NewReader(invalid)); err == nil {
+			t.Error("constructed accepted an invalid read")
+		}
+		if got := zeroFrecencyWrite(t, &zero); !bytes.Equal(got, beforeZero) {
+			t.Errorf("failed read changed zero store:\nbefore: %s\nafter:  %s", beforeZero, got)
+		}
+		if got := zeroFrecencyWrite(t, constructed); !bytes.Equal(got, beforeConstructed) {
+			t.Errorf("failed read changed constructed store:\nbefore: %s\nafter:  %s", beforeConstructed, got)
+		}
+	})
+}
+
+func TestFrecencyZeroConstructorOptions(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := NewFrecency(WithHalfLife(time.Hour), WithMaxEntries(1))
+		f.Record("a")
+		time.Sleep(time.Minute)
+		f.Record("b")
+		if got := f.Score("a"); got != 0 {
+			t.Errorf("WithMaxEntries kept a with score %v; want 0", got)
+		}
+		if got := f.Score("b"); !near(got, 1) {
+			t.Fatalf("WithMaxEntries kept b with score %v; want 1", got)
+		}
+		time.Sleep(time.Hour)
+		if got := f.Score("b"); !near(got, 0.5) {
+			t.Errorf("WithHalfLife score after one hour = %v; want 0.5", got)
+		}
+	})
+}
+
+func TestFrecencyZeroConcurrent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := NewFrecency()
+		source.Record("seed")
+		data := zeroFrecencyWrite(t, source)
+		var zero Frecency
+		var wg sync.WaitGroup
+		errs := make(chan error, 4)
+		for worker := range 4 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for i := range 50 {
+					id := fmt.Sprintf("id-%d", i%8)
+					switch worker {
+					case 0:
+						zero.Record(id)
+					case 1:
+						_ = zero.Score(id)
+					case 2:
+						if _, err := zero.WriteTo(io.Discard); err != nil {
+							errs <- fmt.Errorf("WriteTo: %w", err)
+							return
+						}
+					case 3:
+						if _, err := zero.ReadFrom(bytes.NewReader(data)); err != nil {
+							errs <- fmt.Errorf("ReadFrom: %w", err)
+							return
+						}
+					}
+				}
+			}()
+		}
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			t.Error(err)
+		}
+		zero.Record("final")
+		if got := zero.Score("final"); !near(got, 1) {
+			t.Errorf("final record scores %v; want 1", got)
 		}
 	})
 }

@@ -494,3 +494,48 @@ check-records docs-check disclosure-check` (25 files linted with 0 issues;
 `python -B scripts/check_ci_filters.py` (0 problems); and `git diff --check`
 (no findings). The eight P1 files were also reviewed manually because MADR
 and PLAN files are excluded from Markdown lint.
+
+### P2 — Make the zero `Frecency` usable
+
+*2026-12-05, P1 close-out and P2 implementation.* P1 committed as `cc8fa68`.
+`palette/recents.go` now has a private `initLocked` helper, called only while
+`f.mu` is held, which supplies `DefaultHalfLife`, `DefaultMaxEntries` and the
+entries map. `Record` calls it before map use; successful `ReadFrom` calls it
+after validation and locking but before replacement and trimming. Failed reads
+remain unchanged. The type documentation says the zero value is ready to use
+and safe for concurrent use. Nonzero constructor options are preserved.
+
+*Pre-fix controls, before production code changed.* Two fixture mistakes were
+corrected first: a valid `missing` ID was moved out of the invalid-ID loop,
+and the post-read ID became `000-new` so it wins rather than loses the
+deterministic trim tie. The corrected empty/invalid-ID and constructor-option
+tests passed. `TestFrecencyZeroRecordDefaults`,
+`TestFrecencyZeroMaxEntriesAndTieOrder` and `TestFrecencyZeroConcurrent`
+each exited 1 with `panic: assignment to entry in nil map` at
+`palette/recents.go:119`. `TestFrecencyZeroReadFromAndFailedRead` exited 1:
+`zero entries after read = 0; want 500`, followed by zero subsequent scores
+where the constructor defaults required nonzero values. These were behavioral
+failures, not build errors.
+
+*Final tests.* `GOWORK=off go test ./palette -run '^TestFrecencyZero'
+-count=1 -v` ran and passed all six tests: empty and invalid IDs, record
+defaults, maximum and tie ordering, valid/failed persistence, constructor
+options and concurrent calls. Exactly 500 and 501 entries, deterministic tie
+order, half-life decay, round trips, failed-read atomicity and subsequent
+record/score behavior all matched `NewFrecency()`.
+
+*Mutation proofs on independent scratch copies.* Each mutation was read back
+before its named test ran and produced a behavioral failure:
+
+* no map initialization: `TestFrecencyZeroRecordDefaults` exited 1 with
+  `panic: assignment to entry in nil map` at the mutated `recents.go:131`;
+* no half-life default: `TestFrecencyZeroRecordDefaults` exited 1 with `zero
+  initial score = NaN; want 1`;
+* no maximum default: `TestFrecencyZeroMaxEntriesAndTieOrder` exited 1 with
+  `entry counts at maximum: zero 0, constructed 500`.
+
+*Final gates.* Each exited 0: `GOWORK=off go test ./palette -count=1`;
+`GOWORK=off go test -race ./palette -count=1`; and `make pre-add-check
+FILES="palette/recents.go palette/recents_test.go"`, which reported `2
+file(s) clean in 1 module(s) (gofmt, golangci-lint, go vet, go test, go mod
+tidy, govulncheck)`. No P3 work has been executed.

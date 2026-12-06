@@ -3265,3 +3265,26 @@ records its evidence here after P2. 0031-PLAN P3's duplicate-amendment checker
 is a separate narrow exception, not the old broad conformance Step 7. The
 C1–C5 continuation is fully specified above but remains unexecuted and
 unapproved; this PLAN remains `in-progress`, not `complete`.
+
+### 0031-PLAN P2: the current zero `Frecency`, 2026-12-05
+
+`palette/recents.go` now initializes constructor defaults under `f.mu` in
+`Record` and successful `ReadFrom`; invalid reads do not mutate the store. Its
+type documentation states the ready zero value and concurrent-use contract.
+Six `TestFrecencyZero*` tests cover empty/invalid operations, decay, exact and
+excess limits, tie ordering, persistence, failed reads, options and
+concurrency, and all pass.
+
+The pre-fix controls failed as intended: record/maximum/concurrent tests hit
+`panic: assignment to entry in nil map`, while the read test reported `zero
+entries after read = 0; want 500`. Independent mutations also failed for
+their intended reasons: no map initialization produced the same nil-map
+panic; no half-life default produced `zero initial score = NaN; want 1`; no
+maximum default produced `entry counts at maximum: zero 0, constructed 500`.
+`GOWORK=off go test ./palette -count=1`, the same command with `-race`, and
+`make pre-add-check FILES="palette/recents.go palette/recents_test.go"` all
+exited 0; pre-add reported two files clean in one module.
+
+This completes D3's current `Frecency` behavior and the revised A5
+`Frecency` portion. C1–C5 remain separate, unapproved work; this PLAN stays
+`in-progress`.
