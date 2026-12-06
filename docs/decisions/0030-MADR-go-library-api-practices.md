@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-10-19
+date: 2026-12-05
 decision-makers: the repository owner
 consulted: the Go standard library's package documentation (context, log/slog, sync, bytes, strings, net/http, regexp); the Go blog, "Contexts and structs"; Go's revive and errorlint linters as golangci-lint 2.14.0 runs them
 informed: contributors, through AGENTS.md
@@ -376,6 +376,16 @@ alignment measured here holds after it.
 
 **D1. Sequencing.** Per the owner's option A:
 
+**Superseded in part on 2026-12-05 by
+[0031-MADR-reconcile-divergent-api-practices.md](0031-MADR-reconcile-divergent-api-practices.md).**
+The parallel palette implementation was dropped at the merge; upstream's
+0008-PLAN is complete and `palette` and `fuzzy` have shipped under `/v2`.
+Items 1, 3 and 4 below are the parallel line's historical sequencing, not
+current release instructions. Current ownership is the disposition and
+continuation in 0030-PLAN: 0031-PLAN P2 owns the `Frecency` zero-value
+change, 0031-PLAN P3 owns the narrow duplicate-amendment check, 0027 owns
+overlapping documentation, and the remaining work requires its own approval.
+
 1. **In 0008-PLAN, as a deviation before Step 9** (its D10, with
    0008-MADR amendment A10 for D7), the items in `palette` and `fuzzy`:
    D2's `ExamplePicker` and `ExampleMatcher_Rank`, moved from Step 9; D3
@@ -415,6 +425,15 @@ example extraction. No API change.
 **D3. Every stateful type states its zero value.** The 14 types of F5,
 those a package-level function returns by pointer, each carry one sentence
 containing "zero value" in their doc:
+
+**Implementation status, 2026-12-05.** The surviving Step 3 contracts and
+tests remain, including `LoadError.Error`, `termsvc.Notifier` and
+`workspace.Model`. The `palette.Frecency` behavior and type documentation
+below are not implemented in the merged tree. 0031-PLAN P2 owns that work,
+including constructor-equivalent defaults, all public operations, failed-read
+semantics and concurrent use; it is not complete merely because the parallel
+Step 2 execution record says so. The old `palette/frecency.go` references are
+historical; the current implementation is `palette/recents.go`.
 
 1. **Ready to use, and so stated:**
    * `palette.Frecency` is made so: its methods read a half-life of 0 as
@@ -492,6 +511,17 @@ and method of an exported type in a public package has a doc comment,
 which closes revive's `Error`/`String` exemption (M4). No API change.
 
 **D7. One logger shape: a `*slog.Logger`, nil to discard.**
+
+**Superseded on 2026-12-05 by 0031-MADR Q2-A and 0008-MADR A7.** The released
+`v2.1.0` and current API is `palette.WithLogger(slog.Handler)`, not the
+replacement decided by the parallel text below. The existing signature stays
+unchanged in v2, no distinct logger option is added without measured need,
+and `command.SlogAuditor` remains unchanged. A caller with a `*slog.Logger`
+can pass `logger.Handler()`, including attributes and group context already
+bound into that handler; logger wrapper behavior outside the handler is not
+promised. The following paragraph is preserved as the parallel decision, not
+current authority:
+
 `palette.WithLogger` takes a `*slog.Logger`, as `command.SlogAuditor`
 does; a nil one logs nothing, as now. The engine keeps the logger it is
 given rather than building one. This is 0008-MADR A10, amending its §4
@@ -571,7 +601,9 @@ mutation).
 * Good: four rules that held only by habit, or not at all (examples,
   stated contracts, doc comments on `Error`/`String`, no package state),
   fail the pre-add check and CI when broken.
-* Good: one logger shape across the library, the one slog recommends.
+* Good: ~~one logger shape across the library, the one slog recommends.~~
+  Superseded by 0031-MADR Q2-A: the released handler and logger forms are
+  retained for compatibility, with their actual contracts recorded.
 * Bad: before `v0.13.0`, which delays the tag: 45 doc-comment edits (14
   zero-value sentences, 8 concurrency sentences, 15 on errors, 2 on
   panics, 3 method comments, 2 on contexts in structs, 1 on the logger),
@@ -731,3 +763,12 @@ was merged with upstream, which had already taken 0019 for
 [0019-MADR-skip-full-ci-for-docs-only-pushes.md](0019-MADR-skip-full-ci-for-docs-only-pushes.md).
 Nothing in the decision changed; only the number, the filenames and every
 reference to them.
+
+**Reconciliation, 2026-12-05.** The preceding statement describes the
+renumbering edit, not compatibility between the parallel premises and the
+merged tree. The merge changed the facts relevant to D1, D3 and D7, so those
+sections now carry explicit current-baseline annotations. The measurements
+and executed Steps 1–4 retain their original provenance; old release order,
+file paths, patches and logger replacement are historical rather than current
+instructions. The current disposition and continuation live in
+[0030-PLAN-go-library-api-practices.md](0030-PLAN-go-library-api-practices.md).

@@ -31,6 +31,197 @@ Command: id}`, the promoted fields set directly, in `ExampleDispatcher`.
 Both were applied, and the patches below carry them; the gates were then
 run again (V4).
 
+## Current-baseline reconciliation (2026-12-05, 0031-PLAN P1)
+
+**Authority and approval boundary.** The original PLAN below is preserved as
+the parallel line's design and execution record. Its Step 2–9 embedded patches,
+`v0.12.0` API baseline, pre-v2 imports, `palette/frecency.go` paths and release
+dependencies are historical and **not executable against the merged tree**.
+The current baseline is `6d58513` on `main`; fetched `origin/HEAD` is
+`2928c3d`; 0008-PLAN is complete and `v2.1.0` released the upstream palette.
+The current API implementation is `palette/recents.go` and
+`palette.WithLogger(slog.Handler)`. The current API-diff baseline is selected
+by `scripts/go-apicheck.py`; the 0031 review reported `against v2.12.1, 0
+incompatible change(s)` and P1 verifies it again.
+
+The current inventory, produced with `GOWORK=off go list -json ./...` and a
+read of every public package's `_test.go` files, is **37 public packages: 18
+with examples and 19 without**. `launch/run.go:14–15` still declares
+`newProgram`, and `launch/restore.go:22–24` still declares `save`. No current
+release is blocked by this PLAN.
+
+0031-PLAN P2 owns only the `Frecency` zero-value implementation; 0031-PLAN P3
+owns only duplicate canonical amendment detection in `check_records.py`.
+Overlapping living documentation belongs to 0027-PLAN Phases B–F. The C1–C5
+continuation below covers the remaining 0030 decisions and is **specified but
+not authorized to execute** by 0031-PLAN. It requires its own explicit
+approval, including its file list and phase boundaries.
+
+### Disposition of the original Steps 1–9
+
+| Old step | Current evidence | Disposition and single owner |
+| :--- | :--- | :--- |
+| 1, records | Committed on the parallel line and renumbered at the merge | Historical, completed. P1 of 0031-PLAN corrects the merge premises; no patch application. |
+| 2, palette and fuzzy | The parallel implementation was dropped; upstream `palette` and `fuzzy` have examples and released APIs | Historical, not replayable. 0031-PLAN P2 owns only zero `Frecency`; Q2-A keeps the released logger. No other palette patch survives as work to apply. |
+| 3, stateful contracts | Surviving comments and `termsvc`/`workspace` tests; `LoadError` fix and test survive; zero `Frecency` still panics | Executed portions preserved. 0031-PLAN P2 completes `Frecency`; C3 owns the current contract check. |
+| 4, errors and method comments | The comment changes survive the merge | Executed, preserved. C4 re-reads the 14 error contracts; 0027-PLAN Phase D owns broader exported-name documentation. |
+| 5, launch seams | `newProgram` and `save` remain package variables | Not executed. C2 owns the current option-based refactor and its mutation proofs. |
+| 6, examples | Existing examples pass; 19 public packages still have none | Not executed. C1 owns exactly the 19 paths listed below, not the old 15-package inventory. |
+| 7, conformance | No `internal/conformance/api_test.go` exists | Not executed. C3 owns the four API checks and planted-source proofs. 0031-PLAN P3's record checker is separate. |
+| 8, AGENTS and architecture | Neither current file states the complete old rule set; D7's old logger rule is also obsolete | Not executed. C4 owns technical API rules; 0027-PLAN owns overlapping living-document corrections and index work. |
+| 9, close-out | `v0.13.0` and the old release handoff no longer exist | Obsolete as written. C5 closes only the approved current continuation, with then-current API and host gates. |
+
+### Disposition of old acceptance A1–A12
+
+| Criterion | Current disposition and verification |
+| :--- | :--- |
+| A1, four checks and fixture test | Unmet. C3 adds them and runs `GOWORK=off go test ./internal/conformance/ -count=1`. |
+| A2, exactly 43 gaps at `879d41e` | Historical measurement, not a current count. C3 proves each new check on named planted sources and records the current failures independently. |
+| A3, examples everywhere | Existing examples pass, but 19 packages lack one. C1 adds them and runs `GOWORK=off go test ./... -run '^Example' -count=1`. |
+| A4, 14 type contracts | Surviving Step 3 comments cover the other types; `Frecency` lacks its zero-value statement. 0031-PLAN P2 completes it; C3 verifies all 14. |
+| A5, four behavior tests | `TestNotifierZeroValue`, `TestModelZeroValue` and `TestLoadErrorWithoutErr` survive. The old `TestFrecencyZeroValue` is absent; 0031-PLAN P2 supplies the `TestFrecencyZero*` suite and controls. |
+| A6, 14 error documents | Surviving Step 4 comments are evidence; C4 re-reads each against its implementation. No inaccurate keyword gate is added. |
+| A7, logger parameter | Superseded, not migrated. `GOWORK=off go doc ./palette WithLogger` must show `func WithLogger(h slog.Handler) Option`. |
+| A8, launch seams and assignment check | Unmet. C2 removes both variables; C3 adds and proves `TestNoPackageVariableIsAssigned`. |
+| A9, `v0.12.0` API comparison | Superseded by the then-current tag selected by `scripts/go-apicheck.py`. P1 records `v2.12.1`; C5 records its own baseline and empty allow-file status. |
+| A10, all gates | Historical outputs are not current evidence. 0031-PLAN P4 verifies its own scope; C5 reruns the complete continuation gates. |
+| A11, every old mutation killed | The 18 old results remain historical. 0031-PLAN P2/P3 prove their own checks; C1–C4 define and run fresh mutations for every new check. |
+| A12, policy documents | Unmet. C4 writes the current D9–D11 rules and records the actual handler/logger exception rather than the superseded D7 rule. |
+
+### Current ownership by decision D1–D12
+
+| Decision | Current evidence and remaining work | Owner and verification |
+| :--- | :--- | :--- |
+| D1, sequencing | Old pre-release order is obsolete; current phases and owners are these tables | 0031-PLAN P1 records the map; C5 accepts only an approved C1–C4 completion. |
+| D2, examples | 19 public packages lack examples | C1 adds the 19 examples and runs every example; C3 enforces presence. |
+| D3, zero values | Only `Frecency` behavior and doc remain among the old behavior fixes | 0031-PLAN P2 implements it; C3 checks the 14 contracts. |
+| D4, concurrency | Step 3 phrasing survives; `Frecency` is already mutex-protected | C3 checks the statements; 0031-PLAN P2 race-tests the changed store. |
+| D5, named errors and panics | Step 4 comments survive; semantic error review cannot be reduced to keywords | C4 re-reads the 14 functions and two panic contracts; no new mechanical semantic gate. |
+| D6, exported comments | Three old methods are commented; 0027 has a broader exported-name inventory | 0027-PLAN Phase D owns prose; C3 checks only exported types, functions and methods, including `Error` and `String`. |
+| D7, logger | Released and current signature is `WithLogger(slog.Handler)` | Closed by 0031-PLAN Q2-A/P1 documentation. No production change or second option. |
+| D8, package state | Both launch variables remain; no general assignment check exists | C2 injects the seams; C3 checks assignments in production and tests. |
+| D9, concrete engines and justified interfaces | The signatures remain; the technical rule is not written as one current policy | C4 updates `AGENTS.md` without changing APIs; 0027 reviews only overlapping prose. |
+| D10, contexts spanning updates | `palette` retains `opening` and `search` contexts with their cancellation reasons | C4 records the narrow exception in `AGENTS.md`; no engine refactor. |
+| D11, rules and checks documented | Current policy is incomplete and must not repeat superseded D7 | C4 updates `AGENTS.md`, `docs/architecture.md`, this PLAN and the index; 0027-PLAN owns its B/C/D/F documents. |
+| D12, every check seen to fail | Old mutation results do not prove new code | 0031-PLAN P2/P3 and C1–C4 each keep named negative controls and full logs outside the repository. |
+
+### C1 — Add the 19 missing package examples (not authorized)
+
+**Exact new files:** `ask/asktea/example_test.go`,
+`command/example_test.go`, `command/commandtea/example_test.go`,
+`glyph/example_test.go`, `inline/example_test.go`,
+`inline/inlinetest/example_test.go`, `keymap/example_test.go`,
+`keymap/keymaptea/example_test.go`, `layout/example_test.go`,
+`lineedit/lineedittea/example_test.go`, `safetext/example_test.go`,
+`stream/streamtest/example_test.go`, `termcap/termcaptest/example_test.go`,
+`termkey/example_test.go`, `termsvc/example_test.go`,
+`termsvc/termsvctea/example_test.go`, `theme/example_test.go`,
+`tuitest/example_test.go`, and `when/example_test.go`.
+
+1. For each package, derive one example from its actual public API and existing
+   tests. Use an `// Output:` assertion whenever the call can run without a
+   terminal or `testing.TB`; otherwise make it compile-only. First run each
+   output example with an empty expected output and record the intended
+   mismatch; do not write an expectation that was not observed.
+2. Run `GOWORK=off go test ./... -run '^Example' -count=1` and the package
+   tests. Run `make pre-add-check FILES="<the 19 example files>"`. No
+   production file changes are in C1; a defect one exposes is a deviation,
+   not something to hide by weakening the example.
+3. Record each example name, its initial expected-output failure and the final
+   results in this PLAN before its own commit.
+
+### C2 — Replace launch's mutable test seams (not authorized)
+
+**Exact files:** `launch/option.go`, `launch/restore.go`, `launch/run.go`,
+`launch/run_test.go`.
+
+1. Add unexported `newProgram` and `save` fields to `options`, default them to
+   `tea.NewProgram` and `saveState` in `runWith`, pass `save` into `saveAll`,
+   and delete both package variables. Tests inject through `optionFunc`; no
+   exported option or API is added.
+2. Preserve every existing assertion. Convert `countSaves` to an injected
+   option, replace nil-model `newProgram` swaps with an injected failing
+   constructor, and ensure every fake-terminal run supplies the fake save.
+   Diff the test assertions explicitly so no case silently reaches
+   `saveState`.
+3. In scratch copies, prove `TestRunNotStarted` and the crash/end tests fail
+   when `runWith` ignores `o.save`, and `TestRunNotStarted` fails when it
+   ignores `o.newProgram`. Assert each mutation anchor and read full logs.
+4. Run `GOWORK=off go test ./launch/... -count=1`, `GOWORK=off go test -race
+   ./launch/... -count=1`, and `make pre-add-check FILES="launch/option.go
+   launch/restore.go launch/run.go launch/run_test.go"`.
+
+### C3 — Add current API-conformance checks (not authorized)
+
+**Exact files:** a new `internal/conformance/api_test.go`, and the package
+comment in `internal/conformance/conformance_test.go`. Standard library only;
+no `go.mod` or `go.sum` change.
+
+1. Implement `TestEveryPackageHasAnExample`,
+   `TestStatefulTypesStateTheirContracts`,
+   `TestEveryExportedNameIsDocumented` and
+   `TestNoPackageVariableIsAssigned` over packages listed per module with
+   `GOWORK=off`. Use `go/doc.Examples`, parsed comments, and type-checked
+   assignment resolution as appropriate. D6 here covers exported types,
+   functions and methods; 0027-PLAN's broader field/interface/prose inventory
+   is not reimplemented.
+2. Add `TestAPIChecksFindEachRule` with valid and invalid planted sources for
+   every check, including generic pointer returns, line-broken contract
+   phrases, `Error` and `String`, external tests, range assignments, `delete`,
+   `clear`, address-taking, and other-package variables. Require exact rule,
+   file and line diagnostics, and assert that every named case ran.
+3. Before relying on the checks, run them against the current unfixed tree
+   and require the intended example, `Frecency` contract and launch-state
+   failures. Prove a clean case only after the violating fixtures fail. Run
+   each fixture test against a scratch copy with its detector disabled and
+   require the intended harness failure.
+4. Run `GOWORK=off go test ./internal/conformance/ -count=1`, `GOWORK=off go
+   test ./... -count=1`, and `make pre-add-check
+   FILES="internal/conformance/api_test.go
+   internal/conformance/conformance_test.go"` after C1, C2 and 0031-PLAN P2
+   have landed.
+
+### C4 — Write the current technical policy (not authorized)
+
+**Exact files:** `AGENTS.md`, `docs/architecture.md`,
+`docs/decisions/0030-MADR-go-library-api-practices.md`, this PLAN, and
+`docs/README.md`. Any further 0027 document belongs to that PLAN's own
+approved phase and is not edited by C4.
+
+1. In `AGENTS.md`, record the example rule, zero-value and concurrency
+   contracts, named-error review, exported-comment rule, no assigned package
+   variables, concrete engine parameters, justified interface returns, and
+   the narrow context-in-struct exception. State the actual logger decision:
+   `command.SlogAuditor` takes `*slog.Logger`; released
+   `palette.WithLogger` takes `slog.Handler`; no compatibility-breaking
+   unification or redundant option is required.
+2. In `docs/architecture.md`, describe the new C3 checks and their limits.
+   Do not claim that error meaning, arbitrary prose or historical facts are
+   mechanically proven. Update this PLAN and the index only with factual
+   execution status.
+3. Coordinate with 0027-PLAN rather than duplicating it: Phase B owns wrong
+   living statements, Phase C missing feature descriptions, Phase D exported
+   comments, and Phase F index currency. C4 changes no phase status there.
+4. Run `make markdownlint check-records docs-check disclosure-check` and the
+   identifier checks. Review every technical statement against current code,
+   then commit C4 separately after the required approval.
+
+### C5 — Close the current continuation (not authorized)
+
+**Exact files:** this PLAN,
+`docs/decisions/0030-MADR-go-library-api-practices.md`, and `docs/README.md`.
+
+1. Verify every D1–D12 row and the revised A1–A12 dispositions against the
+   resulting tree. Record what was not done and why; do not mark historical
+   patches as executed.
+2. Run all package and race tests, `make apicheck`, `make release-check`, and
+   the required Windows, Linux and macOS verification on the exact close-out
+   tree. Record the selected API tag, empty allow-file status, every negative
+   control, redacted host/toolchain identities and full verdicts.
+3. Set this PLAN `complete` only when C1–C4 and every revised acceptance
+   criterion hold. Close-out is a separate commit after its own approval;
+   there is no release, tag, branch operation or push.
+
 ## Goal
 
 Done means each of these holds, on the development host and on CI:
@@ -3059,3 +3250,18 @@ below is unchanged. The parallel palette implementation it served was dropped
 at that merge in favour of upstream's, so the palette rows here describe work
 that is no longer in the tree; the `fuzzy`, `termsvc` and `workspace` items,
 and the zero-value tests, survive.
+
+### Reconciliation under 0031-PLAN P1, 2026-12-05
+
+The current-baseline reconciliation at the beginning of this PLAN disposes of
+every original Step 1–9 and A1–A12 criterion and assigns D1–D12 to one current
+owner. Steps 1, 3 and 4 retain their executed history; Step 2 is evidence
+about the dropped parallel implementation only. Old Step 2–9 patches,
+`v0.12.0` comparisons, `palette/frecency.go` paths, pre-v2 imports and the
+0008 Step 9 release dependency are historical, not executable instructions.
+
+0031-PLAN P2 owns the current `palette/recents.go` zero-value behavior and
+records its evidence here after P2. 0031-PLAN P3's duplicate-amendment checker
+is a separate narrow exception, not the old broad conformance Step 7. The
+C1–C5 continuation is fully specified above but remains unexecuted and
+unapproved; this PLAN remains `in-progress`, not `complete`.

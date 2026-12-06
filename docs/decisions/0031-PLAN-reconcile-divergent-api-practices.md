@@ -451,3 +451,46 @@ phase has been executed.
   the real-repository case.
 * `python -B scripts/check_ci_filters.py`: 0 problems.
 * `git diff --check`: no findings.
+
+### P1 — Reconcile records and re-baseline the continuation
+
+*2026-12-05, P0 close-out and P1 implementation.* P0 committed as `6d58513`.
+P1 relabelled Parallel A4–A10 in 0008-MADR, retained upstream A1–A6, added
+canonical A7 with the released logger and overlay contracts, and annotated
+the completed 0008 PLAN without changing its historical release quotation.
+0030-MADR D1, D3 and D7 now distinguish parallel decisions from current v2
+authority. The 0030 PLAN has a disposition for every old Step 1–9 and A1–A12,
+a D1–D12 ownership map, and an unapproved C1–C5 current continuation; it
+remains `in-progress`. 0027's records contain only the narrow Q4-B exception
+and ownership note; its phase status and pause are unchanged.
+
+*Inventory.* `GOWORK=off go list -json ./...` and a read of every public
+package's `_test.go` files found 37 public packages: 18 with examples and 19
+without. The continuation names all 19 `example_test.go` paths. Current
+`launch/run.go` and `launch/restore.go` still contain the two mutable seams.
+No `internal/conformance/api_test.go` exists. C1–C5 remain unexecuted.
+
+*API verification.* `GOWORK=off go doc ./palette WithLogger` printed `func
+WithLogger(h slog.Handler) Option`; `git show
+v2.1.0:palette/options.go` contains the same released signature.
+`GOWORK=off go doc ./workspace OverlayClosedMsg` printed `type
+OverlayClosedMsg struct{}` and its upstream A6 reference. `make apicheck`
+reported `against v2.12.1, 0 incompatible change(s)` and `apicheck: clean`.
+`GOWORK=off go test ./... -run '^Example' -count=1` exited 0 for every
+existing example; 19 packages still have no example.
+
+*Deliberately unchanged citations.* `docs/glossary.md` retains A5.2 and A6,
+`workspace/overlay.go` retains A6, and palette source/tests retain A5.2/A5.3
+and A6 because those are the released upstream decisions. The completed 0008
+PLAN retains its release-time A1–A6 quotation. Other tracked Markdown and Go
+references name A3, upstream A4, A5.2/A5.3 or A6 and need no correction. No
+file outside P1's approved list was edited.
+
+*Documentation checks before staging.* Each exited 0: `make markdownlint
+check-records docs-check disclosure-check` (25 files linted with 0 issues;
+69 records and 87 Markdown files with 0 errors; 20 guide excerpts clean;
+`TestDefaultsInventory` passed; 1,218 tracked files with 0 findings);
+`python -B scripts/check_records_test.py` (33 passed, 0 failed);
+`python -B scripts/check_ci_filters.py` (0 problems); and `git diff --check`
+(no findings). The eight P1 files were also reviewed manually because MADR
+and PLAN files are excluded from Markdown lint.

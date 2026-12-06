@@ -1,6 +1,6 @@
 ---
 status: complete
-date: 2026-10-25
+date: 2026-12-05
 associated-madr: "0008-MADR-command-palette.md"
 ---
 # Implement the command palette and the fuzzy matcher
@@ -51,6 +51,16 @@ both recommendations ("committed, proceed with rcommendations").** Steps 1 to 4
 stand. Steps 5 to 9 take `v2.0.0`'s names and the release `v2.1.0`, A5.2's
 `Search` for A2's `Input`, and A5.3's cut in Step 6; each change is
 annotated where it falls. Step 5 is approved.
+
+**Reconciliation note, 2026-12-05, for MADR A7.** The parallel Step 8a and
+A10 material is historical, not a description of the released tree. The
+released and current signature is `WithLogger(slog.Handler)`, and
+`workspace.OverlayClosedMsg` is an empty struct. The parallel implementation
+was dropped at the merge in favour of upstream's; this PLAN remains
+`complete` because its upstream Steps 1–9 and `v2.1.0` release completed.
+Constructor-equivalent zero-value behavior for `Frecency` belongs to
+0031-PLAN P2 and is not claimed as completed work here. The release notes'
+quotation of the MADR's then-current A1–A6 scope is deliberately unchanged.
 
 ## Goal
 

@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-11-15
+date: 2026-12-05
 decision-makers: the repository owner
 consulted: "a read-only documentation survey of this repository at f093da6 (main, two docs-only commits past v2.12.0) by a mainstream-tier agent at medium effort, 2026-11-14, relayed by the coordinator; the coordinator's re-check of the survey's row A1; this record's own read-only checks at f093da6 (go list, a line-based count of doc comments, searches of the living documents); the owner's rulings of 2026-11-14, relayed by the coordinator"
 informed: the other Go repositories the owner's mandate covers, each of which takes its own record
@@ -263,6 +263,14 @@ listed in prose.
   outside the repository, is never committed, and its output is quoted in
   the PLAN's execution record. Before its result is trusted, it is seen
   failing on a deliberately broken copy, never on the working tree.
+* **Narrow exception, 2026-12-05, the owner's Q4-B selection in
+  [0031-MADR-reconcile-divergent-api-practices.md](0031-MADR-reconcile-divergent-api-practices.md):**
+  0031-PLAN P3 may extend `scripts/check_records.py` and
+  `scripts/check_records_test.py` solely to reject duplicate canonical
+  `### A<number> (` amendment headings in one tracked MADR, with the fence
+  handling and negative proofs that PLAN specifies. This is not a general
+  documentation gate, does not authorize other checks, and does not move the
+  0030 API-conformance work into this PLAN.
 
 ### D4. Release ordering, against `0026` and the next tag
 

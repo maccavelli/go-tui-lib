@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-10-19
+date: 2026-12-05
 decision-makers: owner
 consulted: 0003-REPORT-agent-tui-ecosystem-research.md (§3, §4, §7); Textual's command palette; crush, toad and codex sources; fzf's and sahilm/fuzzy's scoring; Charm v2 APIs (bubbles v2.2.1, lipgloss v2.0.6, x/ansi v0.11.8)
 informed: pi-go
@@ -323,8 +323,9 @@ type Scope struct{ When string } // a 0006 `when` expression; "" is global
 * **Spans only for drawn hits.** Providers return scores. The palette calls
   `Matcher.Match` only for the rows on screen.
 * **Failures are contained.** A provider that returns an error, or panics,
-  is recovered, logged to the caller's optional ~~`slog.Handler`~~
-  `*slog.Logger` *(A10)*, and shown as one muted row naming the provider.
+  is recovered, logged to the caller's optional `slog.Handler`
+  *(Parallel A10 proposed `*slog.Logger`; A7 retains the released handler)*,
+  and shown as one muted row naming the provider.
   Other providers keep streaming.
 * **Scopes.** A provider's `Scope.When` is evaluated against the
   `when.Context` at open, so a provider can belong to one pane, one overlay
@@ -763,8 +764,8 @@ owner's, and each item they decide gives the recommendation.
      `Secret` with the `Mask` glyph.
    * Any other parameter, ~~or an error from `Params`,~~ falls through: the
      `Picker` sends `SelectedMsg` with no arguments, and runs nothing.
-     *Corrected by A9 (2026-10-18): an error from `Params` cannot reach
-     the picker.*
+      *Corrected by Parallel A9 (2026-10-18): an error from `Params`
+      cannot reach the picker.*
    * The collected values are one JSON object, encoded with
      `encoding/json/v2`. The recents store keeps hit IDs only, so no value
      is ever kept, secret or not.
@@ -787,7 +788,8 @@ owner's, and each item they decide gives the recommendation.
        `WithMaxCandidates(int)`;
      * `palette.Option`: `WithGOOS(string)`, `WithRecents(*Frecency)`,
        `WithLimit(int)`, `WithGrouping(Grouping)`, `WithPlaceholder(string)`,
-       ~~`WithLogger(slog.Handler)`~~ `WithLogger(*slog.Logger)` *(A10)*,
+        `WithLogger(slog.Handler)` *(Parallel A10 proposed
+        `WithLogger(*slog.Logger)`; A7 retains the released signature)*,
        `WithoutInput()`;
      * `palette.OverlayOption`: `WithID(string)`,
        `WithAnchor(workspace.Anchor)`, `WithSize(width, height int)`;
@@ -824,7 +826,8 @@ owner's, and each item they decide gives the recommendation.
    `sanitize.Line` before they are matched for drawing, measured or styled,
    so a file name or an MCP title with a control sequence or a newline
    draws as one row of its visible text. A failing provider's row names it;
-   its error goes to the ~~`slog.Handler`~~ `*slog.Logger` *(A10)* only.
+    its error goes to the `slog.Handler` only *(A7; Parallel A10's logger
+    proposal is historical).*
 10. **Limits.**
     * A query is matched on its first 256 graphemes; the input takes no
       more.
@@ -847,7 +850,7 @@ owner's, and each item they decide gives the recommendation.
 13. **The leak check** (Confirmation). A cancelled search, and a closed
     picker, leave no goroutine: `testing/synctest.Test` fails otherwise,
     ~~and the `goroutineleak` profile, taken at the bubble's end, reports
-    none.~~ *Corrected by A5 (2026-10-18):* the profile cannot see a
+    none.~~ *Corrected by Parallel A5 (2026-10-18):* the profile cannot see a
     goroutine inside a bubble, so it is taken in a test outside one.
 14. **Release.** `fuzzy`, `palette`, and the `workspace` and `glyph`
     additions ship together as `v0.13.0`. Every change is an addition, so
@@ -1031,6 +1034,10 @@ opening".
 change, but it runs `Start` and `Stop` each time another overlay covers
 the picker, and it does nothing for a non-modal pop-up.
 
+### Parallel A4 (2026-10-18): style match bytes, and cut cells only to truncate
+
+*Historical parallel-line amendment, not current v2 authority (A7).*
+
    *Proposed 2026-10-18, for the owner's choice; Step 6 waits on it.*
    **Decided (the owner, 2026-10-18): option (a).** The palette styles
    the bytes of each match, and measures cells only to truncate.
@@ -1097,7 +1104,9 @@ the picker, and it does nothing for a non-modal pop-up.
    the match, and only the match, highlighted. Its mutations "highlights
    use rune indexes" and "truncation counts bytes" stand.
 
-### A5 (2026-10-18): the `goroutineleak` profile is blind inside a synctest bubble
+### Parallel A5 (2026-10-18): the `goroutineleak` profile is blind inside a synctest bubble
+
+*Historical parallel-line amendment, not current v2 authority (A7).*
 
 *Status: accepted (2026-10-18),* the owner's choice ("option 1").
 Found in [0008-PLAN-command-palette.md](0008-PLAN-command-palette.md)
@@ -1136,7 +1145,9 @@ Step 5 (its D2). It corrects A3 item 13, and adds to A3's fact on
 3. **Not chosen:** synctest alone, which leaves nothing checking leaks
    outside a bubble.
 
-### A6 (2026-10-18): a batch is its search's, not its generation's
+### Parallel A6 (2026-10-18): a batch is its search's, not its generation's
+
+*Historical parallel-line amendment, not current v2 authority (A7).*
 
 *Status: accepted (2026-10-18),* the owner's choice ("recommended for
 both"). Found before
@@ -1172,7 +1183,9 @@ D3). It corrects §4's "Streaming into Bubble Tea".
    arrives after the picker is reopened under the same ID still needs the
    check above.
 
-### A7 (2026-10-18): the workspace tells an overlay it was closed
+### Parallel A7 (2026-10-18): the workspace tells an overlay it was closed
+
+*Historical parallel-line amendment, not current v2 authority (A7).*
 
 *Status: accepted (2026-10-18),* the owner's choice ("option 1"). Found
 before [0008-PLAN-command-palette.md](0008-PLAN-command-palette.md)
@@ -1210,7 +1223,9 @@ Step 6's `Picker` was written (its D5). It adds to A3 items 3 and 13.
    picker's providers, against §4's "when the palette closes", and a
    non-modal overlay is never told either way.
 
-### A8 (2026-10-18): `Opener`, a provider's look at the program on the loop
+### Parallel A8 (2026-10-18): `Opener`, a provider's look at the program on the loop
+
+*Historical parallel-line amendment, not current v2 authority (A7).*
 
 *Status: accepted (2026-10-18),* the owner's choice ("recommended for
 both"). Found before
@@ -1245,7 +1260,9 @@ D7). It adds a capability to §4, for §5's `Panes(w)`.
    describe its panes. Every program writes it, and it still runs off the
    loop.
 
-### A9 (2026-10-18): an error from `Params` cannot reach the picker
+### Parallel A9 (2026-10-18): an error from `Params` cannot reach the picker
+
+*Historical parallel-line amendment, not current v2 authority (A7).*
 
 *Status: accepted (2026-10-18),* the owner's choice ("resolution 1").
 Found before [0008-PLAN-command-palette.md](0008-PLAN-command-palette.md)
@@ -1280,7 +1297,9 @@ Step 8 (its D9). It corrects A3 item 5.
    fall through. It needs a `Hit` field, or a stand-in `object` parameter,
    for a case that cannot happen.
 
-### A10 (2026-10-19): one logger shape, and the library practices in `palette` and `fuzzy`
+### Parallel A10 (2026-10-19): one logger shape, and the library practices in `palette` and `fuzzy`
+
+*Historical parallel-line amendment, not current v2 authority (A7).*
 
 *Status: accepted (2026-10-19),* from
 [0030-MADR-go-library-api-practices.md](0030-MADR-go-library-api-practices.md),
@@ -1317,6 +1336,42 @@ failure bullet and A3 items 7 and 9.
 3. **Not chosen:** keeping `slog.Handler` and adding a `Handler` form to
    `command`, which gives `command` two forms for one idea, against slog's
    guidance (0030-MADR, "Alternatives inside A").
+
+### A7 (2026-12-05): reconcile the released v2 palette with the parallel history
+
+*Status: accepted (2026-12-05), the owner's Q1-A and Q2-A selections in
+[0031-MADR-reconcile-divergent-api-practices.md](0031-MADR-reconcile-divergent-api-practices.md).*
+
+**Found.** The parallel and upstream lines were merged at `01f42f9`.
+Upstream had already released `palette` in `v2.1.0`, with
+`WithLogger(slog.Handler)` and `workspace.OverlayClosedMsg struct{}`. The
+merged text then carried duplicate canonical A5 and A6 headings, a parallel
+A7 with `OverlayClosedMsg{ID string}`, and Parallel A10's unreleased
+logger-type replacement. Those parallel statements did not describe the
+released or merged code.
+
+**Decided.**
+
+1. **Canonical A1–A6 keep their upstream meanings.** The parallel material
+   is relabelled Parallel A4–A10 and preserved as historical evidence, not
+   current v2 authority. References to A5.1–A5.3 and A6 therefore retain
+   their released meanings. Parallel A4's highlight discussion is a named
+   historical section rather than an indented continuation of upstream A6.
+2. **The overlay contract is upstream A6's.** The current type is
+   `workspace.OverlayClosedMsg struct{}` (`workspace/overlay.go:119–126`).
+   Parallel A7's `OverlayClosedMsg{ID string}` was not released.
+3. **`WithLogger(h slog.Handler)` is the released and retained signature.**
+   `newConfig` starts with `slog.New(slog.DiscardHandler)` and applies options
+   in order. Each non-nil `h` replaces the current logger with `slog.New(h)`;
+   an untyped nil leaves the earlier logger unchanged
+   (`palette/options.go:70–75,112–119`). A typed-nil handler implementation
+   is not assigned a contract here. Parallel A10's `*slog.Logger` replacement
+   and 0030-MADR D7 are superseded by 0031-MADR Q2-A; no second logger option
+   is added without measured need.
+4. **Other Parallel A10 implementation statements remain historical.** In
+   particular, constructor-equivalent zero-value behavior for
+   `palette.Frecency` is owned by 0031-PLAN P2, not represented as work this
+   completed palette PLAN already performed on the released tree.
 
 ## More Information
 

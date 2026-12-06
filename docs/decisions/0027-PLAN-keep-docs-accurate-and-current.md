@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-11-15
+date: 2026-12-05
 associated-madr: "0027-MADR-keep-docs-accurate-and-current.md"
 ---
 # Implement accurate, comprehensive and current documents: verify the survey, fix what is wrong, describe what is missing, comment every exported name, start `CHANGELOG.md`, and bring the index current
@@ -108,6 +108,19 @@ five package comments; the row above is as it was written.)*
   [0026-PLAN-agent-widgets.md](0026-PLAN-agent-widgets.md)'s; and
   `stream/glamourmd`.
 * Other repositories.
+
+### Ownership and exception, 2026-12-05
+
+[0030-PLAN-go-library-api-practices.md](0030-PLAN-go-library-api-practices.md)'s
+current-baseline disposition table is the ownership map for the overlapping
+API-practices and documentation work. This PLAN retains Phases B–F for wrong
+statements, feature descriptions, exported-name comments and index currency;
+it does not duplicate the 0030 behavior, examples, launch seams or broad
+conformance implementation. The owner selected the single duplicate-heading
+checker exception in 0031-MADR Q4-B, implemented by 0031-PLAN P3 under the
+narrow MADR D3 amendment. That exception changes no phase status or other
+owner ruling here; this PLAN remains paused after Phase A until the owner's
+word for the next phase.
 
 ## Prerequisites
 
@@ -1073,3 +1086,13 @@ against the staged files, and no note sits inside a quotation.
 
 **No question is open.** The plan stays paused until the owner's word for
 the next phase.
+
+### 2026-12-05: 0031 ownership reconciliation
+
+The current-baseline disposition in
+[0030-PLAN-go-library-api-practices.md](0030-PLAN-go-library-api-practices.md)
+assigns overlapping documentation to this PLAN once: Phases B–F keep their
+existing scope and paused status. The 0031 P3 duplicate-amendment checker is
+the owner's sole exception to MADR D3, recorded there and above. No phase was
+executed or unpaused by this coordination amendment; no other gate or API
+behavior work moved into this PLAN.
