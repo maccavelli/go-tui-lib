@@ -439,9 +439,7 @@ func TestFrecencyZeroConcurrent(t *testing.T) {
 		var wg sync.WaitGroup
 		errs := make(chan error, 4)
 		for worker := range 4 {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				for i := range 50 {
 					id := fmt.Sprintf("id-%d", i%8)
 					switch worker {
@@ -461,7 +459,7 @@ func TestFrecencyZeroConcurrent(t *testing.T) {
 						}
 					}
 				}
-			}()
+			})
 		}
 		wg.Wait()
 		close(errs)
