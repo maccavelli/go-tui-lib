@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in-progress
 date: 2026-12-08
 associated-madr: "0032-MADR-interactive-prompt-cards-for-line-mode-clis.md"
 ---
@@ -490,4 +490,30 @@ this PLAN's scope unless the owner pulls it in.
 
 ## Execution record
 
-None yet.
+### 2026-12-08, P0 (records and the re-read), pass 1
+
+* **Base:** `e67ce57` (the accepted 0032 records); `3275745` is the tree
+  the facts were cited at. `git diff --stat 3275745 HEAD` outside `docs/`
+  is empty, so no cited line has moved. Spot-checked at HEAD:
+  `ask/asker.go:35-58` (`Asker`), `:111-117` (`Resize`), `:132-136`
+  (paste only into a reason), `:146` (ctrl+c); `inline/region.go:210`
+  (`Resize(width, now)`); `glyph/glyph.go:161` (`Control` `^`); no
+  `Recommended`, `Join` or `Footnote` in `glyph.Set`; `card` and
+  `internal/textwrap` absent from `cores`; `v2.12.1` the latest tag
+  (`git tag`); 0026-PLAN still names `v2.12.0` (corrected by the note
+  below). `internal/sanitize/sanitize.go:134` is now `HasControl`, the
+  neighbour of the flattening the MADR's A2.2 cites; no decision changes.
+  gobble-cli `internal/cli/permission.go:87` still builds the title from
+  the command's `FullTitle`. No deviation.
+* **Step 2 (rulings, MADR accepted):** done at acceptance, before this
+  build: Q1 and Q2 ruled in the MADR's A1.10 and A1.11, A1's and A2's
+  rows are in the state table, the MADR is `accepted`. Skipped here. This
+  PLAN's status is now `in-progress`, with its index row.
+* **Step 3 and step 6 (glossary):** done at acceptance: the `card` row of
+  "Reserved by accepted records" and the line separating "prompt card" from
+  "tool card". Skipped here. `python3 -m tools.verify names` over the
+  twelve D1 names (a scratch JSON file of `card` and the names): "names:
+  12 planned name(s), clean".
+* **Step 5 (0026-PLAN tag note):** done: a dated note under 0026-PLAN's
+  front matter. No other line of 0026 changed.
+* Gates: see the hand-back; `make check-records` and `make markdownlint`.

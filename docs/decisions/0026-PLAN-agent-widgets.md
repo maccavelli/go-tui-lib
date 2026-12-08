@@ -24,6 +24,19 @@ Steps 9 and 14 also turn `Unreleased` into the release's entry. Step
 that file the comment that record's D1 asks for, since 0027-PLAN's
 Phase D leaves the file to it.)*
 
+*(2026-12-08, a correction of the tag names only, by
+[0032-MADR-interactive-prompt-cards-for-line-mode-clis.md](0032-MADR-interactive-prompt-cards-for-line-mode-clis.md)
+A1.8, records only: the Facts table's last row, the Prerequisites and "Rules for
+every step" below name `v2.12.0` as the latest tag and as the base of Steps
+2 to 9, but `v2.12.1` is tagged and is the latest. This PLAN's own rule, "a
+release between this approval and Step 9 moves the base and the name" (in
+Prerequisites), then holds: the base and the
+release names are fixed when this PLAN is approved for execution, from the
+tags then. 0032-PLAN-interactive-prompt-cards-for-line-mode-clis.md also
+plans a minor release and adds `glyph.Set.Recommended` and `Footnote`, and
+`Join` if this PLAN's Step 2 has not built it; whichever PLAN is built
+second re-reads `glyph.Set` and the latest tag. Nothing else here changes.)*
+
 ## Goal
 
 `diffview` and `agentui` exist as Charm-free cores, and
