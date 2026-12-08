@@ -118,6 +118,7 @@ linters:
             - "**/internal/enum/*.go"
             - "**/internal/lineinput/*.go"
             - "**/internal/sanitize/*.go"
+            - "**/internal/textwrap/*.go"
             - "**/keymap/*.go"
             - "**/layout/*.go"
             - "**/lineedit/*.go"

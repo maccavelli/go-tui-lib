@@ -27,6 +27,7 @@ var cores = []string{
 	"internal/enum",
 	"internal/lineinput",
 	"internal/sanitize",
+	"internal/textwrap",
 	"keymap",
 	"layout",
 	"lineedit",

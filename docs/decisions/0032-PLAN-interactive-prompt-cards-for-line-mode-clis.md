@@ -558,3 +558,108 @@ this PLAN's scope unless the owner pulls it in.
   `go test ./glyph/` green on the session host (macOS); `-race`, Linux and
   Windows runs are the PLAN's P4 and P6 gates, not P1's. `code-reviewer`:
   for the coordinator.
+
+### 2026-12-08, P2 (the shared wrapping), pass 1
+
+* **Re-ground:** HEAD `d2086ff`; `ask/layout.go`'s `words`, `flow`,
+  `pieces` and `token` unexported and used only by `ask/layout.go` and
+  `ask/asker.go:303` (the echo). No drift.
+* **Built:** `internal/textwrap` (`Token`, `Words`, `Flow`, `Pieces`; the
+  bodies moved unchanged, exported because they cross a package), with
+  `// Stability: internal.`. `ask/layout.go` and `ask/asker.go` call it;
+  nothing else in `ask` changed. `internal/textwrap` joins `cores`
+  (`internal/conformance/charmfree_test.go`) and depguard's `charmfree`
+  file list (`.golangci.yml`), as the PLAN's P2 says.
+* **Row E5:** `internal/textwrap/textwrap_test.go` (`TestWords`,
+  `TestFlow` with eight cases, `TestPieces`) pins the rules; `ask`'s
+  goldens, `FuzzLayout` seeds and tests unchanged and green;
+  `git diff --stat -- ask/testdata` is empty.
+* **Red:** `go test ./internal/textwrap/` before the code: `undefined:
+  Token`, `undefined: Words`.
+* **Plants** ("plants: 2 run, 2 caught, 0 not caught", one change each,
+  `pad := strings.Repeat(" ", hang)` to `pad := ""`, the continuation hang
+  dropped):
+  * PE5, in `internal/textwrap`: CAUGHT `textwrap_test.go:61: Flow = ["aa
+    bb" "cc"], want ["aa bb" "  cc"]`.
+  * PE5b, seen from `ask`: CAUGHT `layout_test.go:90: at 66 columns:` (the
+    golden comparison).
+* **Docs:** `docs/architecture.md`: the `ask` dependency row, a new
+  `internal/textwrap` row in the dependency list, the internal-packages
+  table, the Charm-free cores sentence and the directory tree. No guide,
+  defaults or README row: nothing public or default changed.
+* **Gates:** `make pre-add-check FILES="…"` over the five Go files, exit 0;
+  `make apicheck` exit 0 (0 incompatible against v2.12.1);
+  `go test -count=1 ./internal/conformance/ ./ask/... ./internal/textwrap/`
+  exit 0 on the session host through `run-heavy` (conformance includes
+  `TestCoresAreCharmFree` with `internal/textwrap` listed, and the
+  stability-line check); `make check-records markdownlint docs-check
+  disclosure-check` exit 0. Linux and Windows runs of the cores test are
+  P3's and the Verification section's. `code-reviewer`: for the
+  coordinator.
+
+### 2026-12-08, P2 (the shared wrapping), pass 2 (review: pass with notes)
+
+* **Renamed** `textwrap.Token` to `Word` (it matches `Words`, and
+  `internal/sanitize` exports a `Token` function); callers in `ask`, the
+  tests and `docs/architecture.md` follow. The package comment and the
+  architecture rows now say `ask` uses it and `card` will share it (P3).
+* **Tests added** to `internal/textwrap/textwrap_test.go`: `Words` with a
+  space and a joining mark (`joining_mark`) and with an escape sequence
+  (`cleaned`, "ab"); `Flow` under `ansi.GraphemeWidth` (two cases), widths 1
+  and 2, a hang equal to and over the width, a blank lead that fills the row
+  (`blank_lead_fills_row`), a cluster wider than the room the hang leaves
+  (`cluster_wider_than_hang_room`); every row checked for the width and for
+  no trailing space; `Pieces` with `first` 0 and with `first` under `rest`.
+  `go test -cover` reports 100.0% of statements.
+* **Plants** ("plants: 7 run, 7 caught, 0 not caught"): PE5 and PE5b as in
+  pass 1; PE5d (the over-wide-cluster guard `if false`): `Flow = ["日" "  本"
+  "  語"], want ["日" "本" "語"]`; PE5e (`HasPrefix` for the space test):
+  `Words("a ́c") = [{a 1} {c 1}], want [{a ́c 1}]`; PE5f (the cleaning
+  skipped): `Words("a\x1b[2Jb") = [{a[2Jb 1}], want [{ab 1}]`; PE5g
+  (`Pieces`' `first < rest` clause dropped): `Pieces = ["a" "b"], want ["" "ab"]`;
+  PE5h (the hang guard removed): `Flow = ["ab" "c" "d"], want ["ab" "cd"]`.
+* ~~**Deviation from the request, one plant:** the branch `case curW >=
+  width:` (a blank lead filling the row) is reached (its statements run in
+  `blank_lead_fills_row`) but cannot be planted: replaced by `case false:`
+  nothing fails (`PE5c [E5]: nothing failed`), because the code after it
+  reaches the same rows through `Pieces` with a first piece of 0 (its
+  empty first piece is dropped). It is an equivalent mutant of ask's moved
+  code, kept unchanged by this record; removing it is a behaviour-neutral
+  cleanup for a later record if the owner wants it.~~ Struck in pass 3: the
+  branch is not equivalent (see below). The grapheme-method check stands:
+  `ansi.FirstGraphemeCluster`'s method argument changes only the width it
+  returns, which `Words` ignores, so a method swap there is equivalent;
+  PE5e plants the break rule instead.
+* **Gates:** `make pre-add-check` over the five Go files exit 0;
+  `go test -count=1 ./internal/conformance/ ./ask/... ./internal/textwrap/`
+  exit 0 through `run-heavy` (4 packages ok); `GOOS=windows golangci-lint
+  run ./internal/textwrap/ ./ask/` "0 issues", exit 0; `make check-records
+  markdownlint docs-check disclosure-check` exit 0.
+
+### 2026-12-08, P2 (the shared wrapping), pass 3: a deviation (tests only)
+
+* **Deviation:** pass 2 reported `case curW >= width:` (`textwrap.go:101`) as
+  an equivalent mutant. The reviewer disproved it with `go test -overlay`:
+  `case false:` changes the output when the lead is blank and exactly
+  `width` cells and the first word starts with a zero-width cluster (a
+  variation selector). `Flow(ansi.WcWidth, 2, "  ", Words("\uFE0Fab"), 2)`
+  gives `["\uFE0Fab"]` and the mutant `["  \uFE0F" "ab"]`; `Flow(ansi.WcWidth,
+  3, "   ", Words("\uFE0Fab"), 1)` gives `[" \uFE0Fab"]` and the mutant
+  `["   \uFE0F" " ab"]`. Pass 2's claim was wrong: its inputs all began
+  with a cluster of width at least 1.
+* **Owner's ruling (2026-12-08), quoted:** "Add the row, plant, commit
+  (Recommended)".
+* **Done:** two `TestFlow` rows, `blank_lead_zero_width_first` and
+  `blank_lead_zero_width_first_hang`, the two inputs above, the selector
+  written as the Go escape `️` in the source (the first writing held
+  the raw character and was corrected in this pass; the other invisible or
+  composed characters of the test file, the combining acute and the
+  family emoji's joiners, are escaped too, leaving only the visible CJK
+  ideographs). No code change.
+* **Plant PE5c** (`case curW >= width:` to `case false:`): CAUGHT
+  `textwrap_test.go:82: Flow = ["  \uFE0F" "ab"], want ["\uFE0Fab"]` (own rows;
+  "plants: 1 run, 1 caught, 0 not caught"). Pass 2's other six plants are
+  unaffected.
+* **Gates:** see the hand-back (pre-add-check on the test file, `go test`
+  of `internal/textwrap` and `ask/...` through `run-heavy`, the documents'
+  checks).

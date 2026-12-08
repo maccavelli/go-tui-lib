@@ -10,6 +10,7 @@ import (
 	"github.com/maccavelli/go-tui-lib/v2/inline"
 	"github.com/maccavelli/go-tui-lib/v2/internal/lineinput"
 	"github.com/maccavelli/go-tui-lib/v2/internal/sanitize"
+	"github.com/maccavelli/go-tui-lib/v2/internal/textwrap"
 	"github.com/maccavelli/go-tui-lib/v2/keymap"
 	"github.com/maccavelli/go-tui-lib/v2/lineedit"
 	"github.com/maccavelli/go-tui-lib/v2/msgcat"
@@ -300,7 +301,7 @@ func (a *Asker) final(width int) []string {
 	rows := Layout(a.q, width, a.method, a.glyphs)
 	rows = rows[:len(rows)-1]
 	lead := a.glyphs.Prompt + " "
-	return append(rows, flow(a.method, width, lead, words(a.echo()), a.method.StringWidth(lead))...)
+	return append(rows, textwrap.Flow(a.method, width, lead, textwrap.Words(a.echo()), a.method.StringWidth(lead))...)
 }
 
 // echo is the answer in words: its echo, or its label; with its reason.

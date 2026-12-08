@@ -30,7 +30,7 @@ below).
 ```text
  launch        start the TUI from a CLI   → command, glyph, termcap, internal/enum, internal/limits; bubbletea, colorprofile, x/term
  launch/launchtest  fake streams for tests → launch, termcap (tests)
- ask           an inline question         → inline, lineedit, internal/lineinput, keymap, when, glyph, msgcat, safetext, termkey, internal/enum, internal/sanitize; x/ansi
+ ask           an inline question         → inline, lineedit, internal/lineinput, keymap, when, glyph, msgcat, safetext, termkey, internal/enum, internal/sanitize, internal/textwrap; x/ansi
  ask/asktea    the question in an overlay → ask, workspace, keymap/keymaptea, termkey; bubbletea
  pick          an inline picker           → inline, lineedit, internal/lineinput, fuzzy, stream, keymap, command, when, glyph, msgcat, safetext, termkey, internal/enum, internal/sanitize; x/ansi
  lineedit      the line a user types      → inline, internal/lineinput, keymap, command, when, glyph, safetext, termkey, internal/enum, internal/sanitize; x/ansi
@@ -70,6 +70,7 @@ below).
  internal/lineinput  typed text and its editing commands → command; x/ansi
  internal/teamsg  the one-message command → bubbletea
  internal/sanitize  untrusted display text → safetext; x/ansi
+ internal/textwrap  display text wrapped in cells → internal/sanitize; x/ansi
  internal/limits  the window clamp        → standard library
  layout        geometry and state         → internal/enum
  tuitest       golden rendering           → glyph; x/ansi, colorprofile (tests and examples only)
@@ -112,6 +113,7 @@ below).
 | `keymap/keymaptea` | `Update`, the `Dispatcher` driven by tea's key messages with `tea.Tick` for a pending sequence; `FromTea` and `ToTea`, between `tea.Key` and `termkey.KeyEvent`, field for field; `KeyBinding`, `Help` and `BubblesKeys`, for bubbles |
 | `internal/cells` | `Frame`: a reused cell buffer that draws strings into rectangles with a chosen width method |
 | `internal/sanitize` | `Line` for one line of plain text and `Styled` for a pane's view, which keeps SGR and OSC 8 only, and `HasControl`: calls of `safetext` under rules equal to their behaviour on well-formed input (0020-MADR D9 S5, A3); `Truncate`, never wider than asked; `StringWidth`, a string's cells, printable ASCII counted without parsing (A12); `Token`; `Separators`, the parameter separators x/ansi's parser reads for a sequence, on every path to them, and `MaxSeparators`, the bound a caller keeps its parser under ([0023-MADR](decisions/0023-MADR-line-mode-components.md) A10) |
+| `internal/textwrap` | `Words`, `Flow` and `Pieces`, with `Word`: display text cleaned into words and wrapped in cells, a word wider than a row broken by grapheme cluster; `ask`'s wrapping, moved here to be shared with `card` ([0032-MADR](decisions/0032-MADR-interactive-prompt-cards-for-line-mode-clis.md) D1) |
 | `internal/limits` | `MaxSide`, `MaxCells` and `Clamp`, the window clamp `workspace` and `launch` share |
 | `termcap` | `Probe`, from `NewProbe`: an I/O-free engine (one batch of queries ended by DA1, a deadline the host times, mode 2031 and its reset), driven by `Start`, `HandleReply`, `HandleTimeout` and `HandleHook`, and drained through `NextEvent`'s `ProbeEvent`s; `ParseReply`, a reply's bytes as a `Reply` of a `ReplyKind`, colours read by XParseColor's grammar at 16 bits; `ColorProfile`; `WithoutModeQuery`; `EnvCaps`, the environment's facts with no program; `Caps` of `Fact`s with origin and reason, as JSON (v2); `ErrUnknownName`; `Env`, whose lookups ignore case on Windows; `FromEnv` and `Identity`; the keyboard, link and notification views; `TmuxQuery`; `Report` and `Findings` |
 | `termcap/termcaptea` | `Prober`, from `NewProber`: the `Probe`'s host in a Bubble Tea program (the batch on the first `tea.EnvMsg`, the deadline from `Init`, tea's own replies turned into `Reply`s, `CapsMsg` after tea's colour profile, `IsReplyFragment`); `KeyboardEnhancements`; `FromColorProfile` and `ToColorProfile` |
@@ -126,7 +128,7 @@ below).
 - **`layout` has no Charm import,** so its solver can serve any front end.
 - **The Charm-free cores** are `ask`, `command`, `frame`, `fuzzy`, `glyph`,
   `inline`, `inline/inlinetest`, `inputfilter`, `internal/enum`, `internal/lineinput`,
-  `internal/sanitize`, `keymap`, `layout`, `lineedit`, `msgcat`, `pick`,
+  `internal/sanitize`, `internal/textwrap`, `keymap`, `layout`, `lineedit`, `msgcat`, `pick`,
   `safetext`, `stream`, `stream/streamtest`, `termcap`, `termkey`, `termsvc`, `transcript` and `when`: none links a Charm
   module but `x/ansi`, so a line-mode CLI can use them without Bubble Tea
   ([0020-MADR](decisions/0020-MADR-charm-free-cores-glyphs-and-safetext.md)
@@ -298,6 +300,7 @@ internal/enum/              enum names and text forms
 internal/teamsg/            the one-message command
 internal/sanitize/          the one sanitizer for untrusted display text
 internal/lineinput/         one row of typed text
+internal/textwrap/          display text wrapped in cells, used by ask, to be shared with card
 internal/limits/            the window clamp
 internal/cells/             the reused frame buffer, an ultraviolet importer
 internal/termevent/         pass-through events, the other ultraviolet importer
