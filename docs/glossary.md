@@ -43,8 +43,13 @@ built, as the next section lists. Reserved now, each checked with
 | `diffview` | `Diff`, `Hunk`, `Line`, `Op`, `Stat`, `Colors`: a diff as lines, a hunk, one line, its operation, its added and removed counts, and its colours | [0026-MADR](decisions/0026-MADR-agent-widgets.md) D2, D5 |
 | `agentui` | `ToolKind`, `ToolState`, `Fold`, `ToolCard`, `ActivityRow`, `StatusRow`, `Spinner`, `Checklist`, `Step`, `StepState`, `Thought`, `Note`, `Tone`, `Element`, `Foldable`, `Feed`, `Look`, `Accents`: an agent's tool calls, their runs, its status row and its line-mode engine, a plan and its steps, a thought, a notice, and the feed that holds them, with how they are drawn | [0026-MADR](decisions/0026-MADR-agent-widgets.md) D1 to D4, D7 |
 | `agentui/agentuitea` | `FeedPane`, `StatusPane`, `StatusMsg`: the feed and the status row in a workspace, and the row's message | [0026-MADR](decisions/0026-MADR-agent-widgets.md) D3 |
+| `card` | `Card`, `CardEvent`, `CardEventKind`, `Content`, `Offer`, `Grid`, `GridRow`, `Field`, `Selection`, `Paint`, `Typed`: a prompt card as an engine, an event it returns and its kind, what a card shows, one choice, a grid of choices and its row, a choice's text field, how a card was answered, its colours, and the card for input that is not a terminal | [0032-MADR](decisions/0032-MADR-interactive-prompt-cards-for-line-mode-clis.md) D1, A1, A2 |
 
 Each package's options are its `Option`, the deliberate name above.
+
+A **prompt card** (`card`, 0032-MADR) asks the user something and waits
+for the answer; a **tool card** (`agentui.ToolCard`, 0026-MADR) shows an
+agent's tool call and asks nothing. Neither name stands for the other.
 
 ## Built from those records
 

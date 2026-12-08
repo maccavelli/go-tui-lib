@@ -78,6 +78,8 @@ it was when they were written
 | 0030 | PLAN | [Implement the Go library practices: a runnable example in every package, stated contracts, named errors, one logger shape, no package state, and the checks that keep them](decisions/0030-PLAN-go-library-api-practices.md) | in-progress |
 | 0031 | MADR | [Reconcile the parallel API-practices work with the released v2 library](decisions/0031-MADR-reconcile-divergent-api-practices.md) | accepted |
 | 0031 | PLAN | [Implement the reconciliation of the parallel API-practices work with v2](decisions/0031-PLAN-reconcile-divergent-api-practices.md) | in-progress |
+| 0032 | MADR | [Give a line-mode CLI interactive prompt cards: a list card and a grid card with a highlight cursor, inline text fields and a typed fallback, in a new Charm-free `card` package beside `ask`](decisions/0032-MADR-interactive-prompt-cards-for-line-mode-clis.md) | accepted 2026-12-08; A1 and A2 accepted; Q1, Q2 ruled |
+| 0032 | PLAN | [Implement interactive prompt cards for line-mode CLIs: the `card` package, its glyphs, its typed form and its release](decisions/0032-PLAN-interactive-prompt-cards-for-line-mode-clis.md) | proposed (approved 2026-12-08, not started; the build waits for the owner's "proceed") |
 
 ## I want to…
 
