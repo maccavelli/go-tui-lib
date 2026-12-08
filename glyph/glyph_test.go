@@ -50,9 +50,9 @@ func TestEveryGlyphIsOneCell(t *testing.T) {
 				t.Errorf("%s = %q is %d runes, want 1", path, s, utf8.RuneCountInString(s))
 			}
 		})
-		// 4 borders × 13 glyphs, plus 26 single glyphs.
-		if n != 78 {
-			t.Errorf("%s: walked %d glyphs, want 78", name, n)
+		// 4 borders × 13 glyphs, plus 29 single glyphs.
+		if n != 81 {
+			t.Errorf("%s: walked %d glyphs, want 81", name, n)
 		}
 	}
 }
@@ -153,8 +153,8 @@ func TestTierWidths(t *testing.T) {
 				t.Errorf("%s = %q is %d cells and %d runes, want 1 and 1", path, s, w, utf8.RuneCountInString(s))
 			}
 		})
-		if n != 78 {
-			t.Errorf("%s: walked %d glyphs, want 78", tier, n)
+		if n != 81 {
+			t.Errorf("%s: walked %d glyphs, want 81", tier, n)
 		}
 	}
 }
@@ -242,6 +242,49 @@ func TestKeyGlyphs(t *testing.T) {
 func TestFor(t *testing.T) {
 	if For(true) != Unicode() || For(false) != ASCII() {
 		t.Fatal("For does not choose the set by utf8")
+	}
+}
+
+// TestCardGlyphs holds the glyphs of the prompt card
+// (docs/decisions/0032-MADR-interactive-prompt-cards-for-line-mode-clis.md,
+// row A4, with A2.8): Recommended, Footnote and Join are one cell in each
+// tier, the ASCII forms are ASCII, each differs from its twin, and Footnote,
+// Control and Recommended are three marks in each tier.
+func TestCardGlyphs(t *testing.T) {
+	want := map[string][3]string{
+		"Unicode": {"★", "†", "·"},
+		"ASCII":   {"*", "+", "-"},
+	}
+	for name, set := range map[string]Set{"Unicode": Unicode(), "ASCII": ASCII()} {
+		got := [3]string{set.Recommended, set.Footnote, set.Join}
+		if got != want[name] {
+			t.Errorf("%s: Recommended, Footnote, Join = %q, want %q", name, got, want[name])
+		}
+		for i, s := range got {
+			if w := ansi.StringWidth(s); w != 1 {
+				t.Errorf("%s glyph %d = %q is %d cells, want 1", name, i, s, w)
+			}
+		}
+		if set.Footnote == set.Control || set.Footnote == set.Recommended || set.Control == set.Recommended {
+			t.Errorf("%s: Footnote %q, Control %q and Recommended %q are not three marks", name, set.Footnote, set.Control, set.Recommended)
+		}
+	}
+	u, a := Unicode(), ASCII()
+	if u.Recommended == a.Recommended || u.Footnote == a.Footnote || u.Join == a.Join {
+		t.Error("a card glyph equals its ASCII twin")
+	}
+	for _, tier := range []Tier{TierUnicode, TierLegacy, TierASCII} {
+		set := tier.Set()
+		if set.Recommended == "" || set.Footnote == "" || set.Join == "" {
+			t.Errorf("%s has an empty card glyph", tier)
+		}
+		if set.Footnote == set.Control || set.Footnote == set.Recommended || set.Control == set.Recommended {
+			t.Errorf("%s: Footnote, Control and Recommended are not three marks", tier)
+		}
+	}
+	// Set stays comparable.
+	if m := map[Set]bool{Unicode(): true}; !m[Unicode()] || m[ASCII()] {
+		t.Error("Set is not a usable comparable key")
 	}
 }
 

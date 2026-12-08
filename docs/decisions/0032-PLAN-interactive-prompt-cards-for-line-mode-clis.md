@@ -516,4 +516,45 @@ this PLAN's scope unless the owner pulls it in.
   12 planned name(s), clean".
 * **Step 5 (0026-PLAN tag note):** done: a dated note under 0026-PLAN's
   front matter. No other line of 0026 changed.
-* Gates: see the hand-back; `make check-records` and `make markdownlint`.
+* Gates: `make check-records markdownlint docs-check disclosure-check`,
+  exit 0 (71 records, 0 errors).
+
+### 2026-12-08, P1 (the glyphs), pass 1
+
+* **Re-ground:** HEAD `8b33ef3`; `glyph/glyph.go` as cited at P0 (no
+  `Recommended`, `Join` or `Footnote`; `Control` is `␛` and `^`). No drift.
+* **Built:** `glyph.Set` gains `Recommended` (`★`; `*`), `Footnote` (`†`;
+  `+`, A2.8) and `Join` (`·`; `-`). `Join` was absent, so it is built here
+  under 0026-PLAN Step 2's name and forms; **0026-PLAN's Step 2 must skip
+  `Join` when it re-reads `glyph.Set`.** The legacy tier gives the ASCII
+  forms (`TierLegacy.Set()` is `ASCII()`). A doc comment on each field.
+* **Row A4 (A1, A2):** `TestCardGlyphs` (the three forms in each set, one
+  cell, each differs from its ASCII twin, `Footnote`, `Control` and
+  `Recommended` three marks in each of the three tiers, `Set` usable as a
+  map key); `TestEveryGlyphIsOneCell` and `TestTierWidths` walk 81 glyphs,
+  up from 78; `TestASCIISetIsASCII` covers the new ASCII forms.
+* **Red:** `go test ./glyph/` before the code: exit 1, `glyph/glyph_test.go:259:24:
+  set.Recommended undefined (type Set has no field or method Recommended)`
+  (also `Footnote`, `Join`).
+* **Plants** (go-shared `scripts/plant.py` at `e4deec5`, through
+  `run-heavy`; "plants: 2 run, 2 caught, 0 not caught"):
+  * PA4 (`Recommended` as `★` in `ASCII()`): CAUGHT `glyph_test.go:138:
+    ASCII.Recommended = "★" holds U+2605, which is not printable ASCII`
+    (`TestASCIISetIsASCII`, which row A4 owns for this field).
+  * PA4b (`Footnote`'s ASCII form `^`): CAUGHT `glyph_test.go:261: ASCII:
+    Recommended, Footnote, Join = ["*" "^" "-"], want ["*" "+" "-"]`
+    (`TestCardGlyphs`).
+* **One fix inside the pass:** staticcheck SA4000 on a self-comparison
+  written to pin comparability; replaced by a map-key use.
+* **Docs:** the doc comments, and the `glyph` row of `docs/architecture.md`,
+  which lists every `Set` field and now names `Recommended`, `Footnote` and
+  `Join` (added after code review, which found no phase owned that row).
+  `docs/guides/defaults.md` lists no glyph field; the guide, the `card`
+  rows of `architecture.md`, the README and `CHANGELOG.md` (absent) take
+  `card`'s names in P6.
+* **Gates:** `make pre-add-check FILES="glyph/glyph.go glyph/glyph_test.go"`
+  exit 0 (gofmt, golangci-lint on three GOOS, vet, test, tidy, govulncheck);
+  `make apicheck` exit 0, "against v2.12.1, 0 incompatible change(s)".
+  `go test ./glyph/` green on the session host (macOS); `-race`, Linux and
+  Windows runs are the PLAN's P4 and P6 gates, not P1's. `code-reviewer`:
+  for the coordinator.

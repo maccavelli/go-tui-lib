@@ -75,6 +75,17 @@ type Set struct {
 	// text, for an audit or approval view
 	// (docs/decisions/0009-MADR-streaming-content-engine.md §1).
 	Control string
+	// Recommended marks the offer a host advises, beside a word that says
+	// so, so the advice is not carried by the mark or by colour alone
+	// (docs/decisions/0032-MADR-interactive-prompt-cards-for-line-mode-clis.md
+	// D9).
+	Recommended string
+	// Footnote marks a grid cell that has a note under the grid. It differs
+	// from Control and Recommended in each set (0032-MADR A1.4, A2.8).
+	Footnote string
+	// Join separates the parts of a line, such as a title's kind and place
+	// (0032-MADR D4; 0026-PLAN-agent-widgets.md Step 2 names it the same).
+	Join string
 	// Keys are the modifier and arrow labels a key binding is shown with.
 	Keys KeyGlyphs
 }
@@ -125,7 +136,8 @@ func Unicode() Set {
 		Done:   "✓", Failed: "✗", Running: "●", Pending: "○",
 		Heading:   "▸",
 		MeterFill: "━", MeterTrack: "╌",
-		Control: "␛",
+		Control:     "␛",
+		Recommended: "★", Footnote: "†", Join: "·",
 		Keys: KeyGlyphs{
 			Option: "⌥", Command: "⌘", Control: "⌃", Shift: "⇧",
 			Up: "↑", Down: "↓", Left: "←", Right: "→",
@@ -158,7 +170,8 @@ func ASCII() Set {
 		Done:   "+", Failed: "x", Running: "*", Pending: "-",
 		Heading:   ">",
 		MeterFill: "#", MeterTrack: "-",
-		Control: "^",
+		Control:     "^",
+		Recommended: "*", Footnote: "+", Join: "-",
 		Keys: KeyGlyphs{
 			Option: "opt+", Command: "cmd+", Control: "ctrl+", Shift: "shift+",
 			Up: "up", Down: "down", Left: "left", Right: "right",
