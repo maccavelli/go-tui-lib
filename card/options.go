@@ -1,9 +1,13 @@
 package card
 
 import (
+	"time"
+
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/maccavelli/go-tui-lib/v2/glyph"
+	"github.com/maccavelli/go-tui-lib/v2/inline"
+	"github.com/maccavelli/go-tui-lib/v2/keymap"
 	"github.com/maccavelli/go-tui-lib/v2/msgcat"
 	"github.com/maccavelli/go-tui-lib/v2/safetext"
 	"github.com/maccavelli/go-tui-lib/v2/stream"
@@ -19,6 +23,9 @@ const (
 	// DefaultDetailRows is how many rows the details may take while shown,
 	// the line that counts the rest included.
 	DefaultDetailRows = 12
+	// DefaultTextLimit bounds the text of a field, in bytes, as
+	// ask.DefaultReasonLimit bounds a reason.
+	DefaultTextLimit = 2048
 )
 
 // Paint is the colour of the parts of a card, each a stream.Style. The
@@ -47,6 +54,10 @@ type config struct {
 	frame       bool
 	echo        bool
 	digits      bool
+	region      *inline.Region
+	keys        *keymap.Keymap
+	textLimit   int
+	arm         time.Duration
 }
 
 // Option configures NewCard, and NewTyped when it is built. It is opaque:
@@ -119,3 +130,38 @@ func WithoutFrame() Option { return optionFunc(func(c *config) { c.frame = false
 // WithoutEcho leaves nothing in the scrollback when the card is done, for a
 // host that prints its own summary.
 func WithoutEcho() Option { return optionFunc(func(c *config) { c.echo = false }) }
+
+// WithRegion draws the card in r, the host's region, which it shares among
+// its cards and sets inline's options on; one engine draws a region at a
+// time, so a host shows one card at a time (Show). Without it, or with
+// nil, the card builds its own, by inline.NewRegion and WithMethod's
+// method.
+func WithRegion(r *inline.Region) Option { return optionFunc(func(c *config) { c.region = r }) }
+
+// WithKeymap resolves the card's keys in k, the program's keymap, in
+// CardScope and FieldScope, so a user's file rebinds them; k holds
+// DefaultRules and lineedit.DefaultRules among its defaults. A digit and
+// ctrl+c are outside it. Without it, or with nil, the card builds a keymap
+// of those two sets alone.
+func WithKeymap(k *keymap.Keymap) Option { return optionFunc(func(c *config) { c.keys = k }) }
+
+// WithTextLimit bounds the text of a field, in bytes. Zero or less keeps
+// DefaultTextLimit.
+func WithTextLimit(n int) Option {
+	return optionFunc(func(c *config) {
+		if n > 0 {
+			c.textLimit = n
+		}
+	})
+}
+
+// WithoutDigits turns the digits off: a digit does nothing, the numbers
+// stay as labels, and the hint does not name them.
+func WithoutDigits() Option { return optionFunc(func(c *config) { c.digits = false }) }
+
+// WithArmDelay drops Enter and the digits for d after the card first
+// draws, counted from the time Show was given, so that a key typed just
+// before the card appeared cannot choose what the person has not seen;
+// moves, Tab, ?, Esc and ctrl+c act at once. Zero, the default, arms at
+// once; a host that has a delay sets it.
+func WithArmDelay(d time.Duration) Option { return optionFunc(func(c *config) { c.arm = max(d, 0) }) }

@@ -573,7 +573,7 @@ func layoutCursor(t *testing.T) {
 
 func layoutFieldList(t *testing.T) {
 	k := mk(t, decision(), WithoutFrame())
-	k.st.hl, k.st.open, k.st.text = 3, 3, "my text"
+	openField(k, 3, "my text")
 	rows, row, col := k.View(60)
 	if rows[row] != "Other\u2026: my text" || col != 15 {
 		t.Errorf("F1: the field row is %q, cursor %d,%d", rows[row], row, col)
@@ -581,7 +581,7 @@ func layoutFieldList(t *testing.T) {
 	if !strings.Contains(rows[len(rows)-1], "enter submit") || !strings.Contains(rows[len(rows)-1], "esc back") {
 		t.Errorf("F1: the hint in a field: %q", rows[len(rows)-1])
 	}
-	k.st.text = strings.Repeat("0123456789", 6)
+	k.lines["other"].Insert(strings.Repeat("0123456789", 6))
 	if rows, row, _ := k.View(30); ansi.StringWidth(rows[row]) > 30 || !strings.HasSuffix(rows[row], "6789") {
 		t.Errorf("a long field text: %q", rows[row])
 	}
@@ -589,7 +589,7 @@ func layoutFieldList(t *testing.T) {
 
 func layoutFieldGrid(t *testing.T) {
 	k := mk(t, permission(), WithoutFrame())
-	k.st.hl, k.st.open, k.st.text = 5, 5, "because"
+	openField(k, 5, "because")
 	rows, row, _ := k.View(100)
 	if rows[row] != "why? (enter to skip): because" {
 		t.Errorf("F2: the reason row is %q", rows[row])
@@ -638,6 +638,8 @@ var cleanCases = []struct {
 	{"approval_spaces", cleanApprovalSpaces},
 	{"rows_closed", cleanRowsClosed},
 	{"break_space", cleanBreakSpace},
+	{"break_glyph_edge", cleanBreakGlyphEdge},
+	{"break_glyph_escaped", cleanBreakGlyphEscaped},
 }
 
 func TestCardClean(t *testing.T) {
@@ -782,6 +784,8 @@ func TestCardCatalog(t *testing.T) {
 		MsgHintSkip:       "esc passer",
 		MsgHintSubmit:     "entree valider",
 		MsgHintBack:       "esc retour",
+		MsgEcho:           "%[1]s - %[2]s",
+		MsgCanceled:       "annule",
 	}
 	if err := msgcat.Check(Messages(), table); err != nil {
 		t.Fatalf("the test's table: %v", err)
@@ -805,7 +809,7 @@ func TestCardCatalog(t *testing.T) {
 			t.Errorf("A8: the default %q is written in the code: %s", def, out)
 		}
 	}
-	k.st.hl, k.st.open, k.st.text = 3, 3, "t"
+	openField(k, 3, "t")
 	out = text(k, 200)
 	for _, want := range []string{"Other\u2026> t", "entree valider", "esc retour"} {
 		if !strings.Contains(out, want) {
@@ -813,7 +817,7 @@ func TestCardCatalog(t *testing.T) {
 		}
 	}
 	p := mk(t, permission(), WithCatalog(table))
-	p.st.hl, p.st.open = 5, 5
+	openField(p, 5, "")
 	if out := text(p, 200); !strings.Contains(out, "pourquoi? ") {
 		t.Errorf("A8: the optional prompt: %s", out)
 	}

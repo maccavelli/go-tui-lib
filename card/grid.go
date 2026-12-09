@@ -93,6 +93,15 @@ func (k *Card) measure() geometry {
 	return geo
 }
 
+// stackedAt reports whether a grid of this geometry is stacked at iw cells:
+// two lines would explain marks, or it does not fit.
+func (k *Card) stackedAt(iw int, geo geometry) bool {
+	if geo.notes > 1 {
+		return true
+	}
+	return iw > 0 && geo.natural > iw
+}
+
 // gridBlock is the grid card's choices: the column heads and the rows of
 // cells with the line that explains a mark under them, or, when the grid
 // does not fit, or two lines would explain marks, one row for each cell. It
@@ -100,7 +109,7 @@ func (k *Card) measure() geometry {
 // and whether the grid was stacked.
 func (k *Card) gridBlock(iw, hl int) (rows []string, at, col int, stacked bool) {
 	geo := k.measure()
-	if geo.notes > 1 || (iw > 0 && geo.natural > iw) {
+	if k.stackedAt(iw, geo) {
 		rows, at = k.stackedRows(iw, hl, geo)
 		return rows, at, 0, true
 	}

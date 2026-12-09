@@ -1,13 +1,16 @@
 package card
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/maccavelli/go-tui-lib/v2/internal/lineinput"
 	"github.com/maccavelli/go-tui-lib/v2/internal/sanitize"
 	"github.com/maccavelli/go-tui-lib/v2/internal/textwrap"
 	"github.com/maccavelli/go-tui-lib/v2/msgcat"
@@ -123,22 +126,92 @@ func (k *Card) exactRows(iw int, indent, s string) []string {
 	if room < 1 {
 		indent, room = "", iw
 	}
-	ps := textwrap.Pieces(k.cfg.method, s, room, room)
-	for i := 0; i+1 < len(ps); i++ {
+	var cl []string
+	for rest := s; rest != ""; {
+		c, _ := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
+		cl = append(cl, c)
+		rest = rest[len(c):]
+	}
+	var parts [][]string
+	for range len(cl) + 1 {
+		var forced []int
+		parts, forced = k.breakRows(cl, room)
+		if len(forced) == 0 {
+			break
+		}
+		// Where no break is free of the real glyph, the glyph at the edge is
+		// drawn escaped, and the rows are laid out again with the longer text.
+		for _, i := range forced {
+			cl[i] = k.escapeGlyph(cl[i])
+		}
+	}
+	for i := 0; i+1 < len(parts); i++ {
 		// A space that falls at a break is drawn as the glyph for it, at the
 		// end of the row or at the start of the next, so it is seen.
-		if strings.HasSuffix(ps[i], " ") {
-			ps[i] = strings.TrimSuffix(ps[i], " ") + k.g.Space
+		if last := len(parts[i]) - 1; parts[i][last] == " " {
+			parts[i][last] = k.g.Space
 		}
-		if strings.HasPrefix(ps[i+1], " ") {
-			ps[i+1] = k.g.Space + strings.TrimPrefix(ps[i+1], " ")
+		if parts[i+1][0] == " " {
+			parts[i+1][0] = k.g.Space
 		}
 	}
 	var rows []string
-	for _, p := range ps {
-		rows = append(rows, indent+p)
+	for _, p := range parts {
+		rows = append(rows, indent+strings.Join(p, ""))
 	}
 	return rows
+}
+
+// breakRows is cl broken into rows of at most room cells, each break moved
+// earlier where a real break-space glyph would be at its edge; and the
+// places of the glyphs at the edge of a break that has no free place.
+func (k *Card) breakRows(cl []string, room int) (parts [][]string, forced []int) {
+	for start := 0; start < len(cl); {
+		end, w := start, 0
+		for end < len(cl) {
+			cw := k.width(cl[end])
+			if w+cw > room && end > start {
+				break
+			}
+			w += cw
+			end++
+		}
+		if end < len(cl) {
+			end = k.edgeFree(cl, start, end)
+			if cl[end-1] == k.g.Space {
+				forced = append(forced, end-1)
+			}
+			if cl[end] == k.g.Space {
+				forced = append(forced, end)
+			}
+		}
+		parts = append(parts, slices.Clone(cl[start:end]))
+		start = end
+	}
+	return parts, forced
+}
+
+// escapeGlyph is c, a real break-space glyph, in its escaped form: \x5f for
+// the ASCII one, \u2423 for the open box.
+func (k *Card) escapeGlyph(c string) string {
+	r, _ := utf8.DecodeRuneInString(c)
+	if r < 0x80 {
+		return fmt.Sprintf(`\x%02x`, r)
+	}
+	return fmt.Sprintf(`\u%04x`, r)
+}
+
+// edgeFree is where the row of cl that starts at start and would end at end
+// ends instead, so that no real break-space glyph is at either side of the
+// break: the nearest place at or before end where neither neighbour is the
+// glyph, or end itself where the row has none.
+func (k *Card) edgeFree(cl []string, start, end int) int {
+	for b := end; b > start; b-- {
+		if cl[b-1] != k.g.Space && cl[b] != k.g.Space {
+			return b
+		}
+	}
+	return end
 }
 
 // render draws the card at width cells: its rows, and where the cursor is.
@@ -259,10 +332,9 @@ func (k *Card) headerRow(width int) string {
 	return closeRow(k.cut(k.clean(k.cfg.header()), width))
 }
 
-// titleRow is the title: the kind and place on the left, From on the right;
-// "" when it has none of them. From is cut first, then the left.
-func (k *Card) titleRow(iw int) string {
-	g := k.g
+// titleLeft is the title's left part: the kind, then the place, joined by
+// Join.
+func (k *Card) titleLeft() string {
 	var parts []string
 	if k.m.kind != "" {
 		parts = append(parts, k.m.kind)
@@ -270,7 +342,13 @@ func (k *Card) titleRow(iw int) string {
 	if k.m.count > 1 && k.m.index >= 1 && k.m.index <= k.m.count {
 		parts = append(parts, k.msg(MsgPlace, k.m.index, k.m.count))
 	}
-	left, from := strings.Join(parts, " "+g.Join+" "), k.m.from
+	return strings.Join(parts, " "+k.g.Join+" ")
+}
+
+// titleRow is the title: the kind and place on the left, From on the right;
+// "" when it has none of them. From is cut first, then the left.
+func (k *Card) titleRow(iw int) string {
+	left, from := k.titleLeft(), k.m.from
 	switch {
 	case left == "" && from == "":
 		return ""
@@ -429,24 +507,20 @@ func (k *Card) fieldRow(iw int, it item) (string, int) {
 			prompt = k.msg(MsgPromptRequired, it.label)
 		}
 	}
-	text := k.st.text
+	line := k.lines[it.id]
+	if line == nil {
+		line = lineinput.New(k.cfg.textLimit, k.cfg.method)
+	}
+	if iw > 0 && k.width(prompt) >= iw {
+		prompt = k.cut(prompt, iw)
+		return prompt, k.width(prompt)
+	}
+	avail := 0
 	if iw > 0 {
-		if k.width(prompt) >= iw {
-			prompt, text = k.cut(prompt, iw), ""
-		} else {
-			text = k.tail(text, iw-k.width(prompt))
-		}
+		avail = iw - k.width(prompt)
 	}
-	return prompt + text, k.width(prompt) + k.width(text)
-}
-
-// tail is the end of s that fits in room cells.
-func (k *Card) tail(s string, room int) string {
-	for k.width(s) > room && s != "" {
-		c, _ := ansi.FirstGraphemeCluster(s, ansi.GraphemeWidth)
-		s = s[len(c):]
-	}
-	return s
+	text, col := line.View(avail)
+	return prompt + text, k.width(prompt) + col
 }
 
 // picks is the numbers that pick, as the hint says them: runs joined, "1 5",

@@ -461,8 +461,8 @@ table and A1 differ, A1 holds.)* *(2026-12-08: [A2](#a2-2026-12-08-the-delta-rev
 amends H1, H2, K16, K17, L11, A4, A9, K20 and T9 and adds 7 rows: 127
 rows, 0 open. Where they differ, A2 holds.)* *(2026-12-08:
 [A3](#a3-2026-12-08-the-p3-builds-review) decides the P3 review's rulings,
-amends L9, V19, V20, V15 and S4's outcomes and adds S1 to S10: 137 rows, 0
-open. Where they differ, A3 holds.)*
+amends L9, V19, V20, V15, S4 and S11's outcomes, A1.1 and A1.3, and adds S1
+to S13: 140 rows, 0 open. Where they differ, A3 holds.)*
 
 | Row | Condition | Status | Outcome | Test | Plant |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -1025,3 +1025,74 @@ new row, "Visible glyph for a break space (Recommended)".
 
 Recount: rows 137, decided 131, out of scope 6, open 0. *(A3's recount
 above, 136, is the count before this addition.)*
+
+#### A3, at the start of P4 (2026-12-08): a real glyph at a row edge
+
+The review of P3's third pass left one row open. The owner's ruling of
+2026-12-08, relayed by the coordinator, quoted: "Break earlier; at start of
+P4 (Recommended)".
+
+* **A3.7 (S11).** In `Body` and `Details`, when a character at a row's edge
+  is the break-space glyph of the set in use, `glyph.Set.Space` (`U+2423` or
+  ASCII `_`), the row is broken earlier, so that a real one never sits at an
+  edge, where a drawn break space would look the same. The break moves back
+  to the nearest place where neither side is that glyph, so a row may be
+  shorter; where there is none in the row, the break stays where it was. A
+  space at an edge is still drawn as the glyph (A3.6).
+* **Test gaps closed, not rows.** `glyph`'s per-tier loop checks that
+  `Space` is not empty in every tier, `TierLegacy` among them, and a test
+  holds `Space` apart from `Join`, `Footnote`, `Control` and `Recommended`
+  in each tier.
+
+| Row | Condition | Status | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| S11 | The set's break-space glyph, as a real character, at the end or at the start of a row of `Body` or `Details`, in each tier | decided | the break moves earlier, to where neither side is the glyph; the rows run together are still the line (A3.7) | `TestCardClean/break_glyph_edge` | PS11a: the break not moved; PS11b: only the end edge looked at |
+
+Recount: rows 138, decided 132, out of scope 6, open 0.
+
+#### A3, the P4 review (2026-12-09): three rulings and the notes
+
+The review of P4's first pass judged the hidden card's silence, the echoes
+of `Finish` and `CancelWith`, ctrl+c, the text limit, raw IDs and the arm
+delay correct, and found three things to rule. The owner's rulings of
+2026-12-08, relayed by the coordinator, quoted: "Never keep colour in
+fields (Recommended)"; "Always resize on Show (Recommended)"; "Escape the
+edge glyph then (Recommended)".
+
+* **A3.8 (S12, amends A1.3).** The text of an open field is cleaned with
+  colour-keeping, `KeepSGR`, always off, whatever `WithRules` says: what a
+  key or a paste inserts, what is drawn, and the `Selection.Text` returned
+  hold no escape byte, so no sequence can be built in a field by a paste, a
+  backspace, a cursor move and more typing. A link's scheme list goes with
+  it. Other text keeps `WithRules`.
+* **A3.9 (S13, amends A1.1).** `Show` always gives the region the width
+  (`inline.Region.Resize` does nothing at the width the region has), and a
+  shown card's `Resize` does too; the card keeps no memory of the last width
+  it gave. A card that was hidden while another card, or the terminal,
+  changed the region's width draws at the width it is shown at.
+* **A3.10 (S11 amended, A3.7).** Where no break in a row of `Body` or
+  `Details` is free of the real break-space glyph, the real glyph at the
+  edge is drawn in its escaped form (`\x5f` for the ASCII `_`, `␣` for
+  the Unicode open box), so that it cannot be taken for a drawn break space;
+  the row is laid out again with the longer text.
+* **Reading notes.** K19's wording ("the cell last highlighted, else the
+  first present cell of the last row") covers the unstacked grid only; A1.6
+  decides the stacked one: up and down go through the list. D6 says an offer
+  with no `Echo` is echoed by its label; for a grid cell, which has no label
+  of its own to speak, it is echoed by its row and column words. K7's plant
+  PK7b, "`?` matched by its code alone", is redefined: of eight encodings of
+  `?` probed (plain; kitty with the text; with the alternate and the text;
+  the code alone with shift; and others), every one that carries the text or
+  the code of `?` gives `card.details` through the keymap's dispatcher, with
+  or without a card-side change, so there is no card-side code to plant;
+  `\x1b[47;2u` (shift and `/` with no text) gives nothing, which is outside
+  K7, there being no text to say it is `?`; PK7b is the binding for `?`
+  removed.
+
+| Row | Condition | Status | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| S12 | A paste or typing in an open field under rules that keep SGR (`safetext.StatusLine()`) | decided | the field's text, what is drawn and `Selection.Text` hold no ESC; a paste of a colour sequence, backspace, cursor moves and typing cannot build one (A3.8) | `TestCardField/no_colour` | PF12: a paste cleaned by `WithRules`; PF12b: typed text cleaned by `WithRules` |
+| S13 | A card shown at a width after the shared region was given another, with the card hidden; and the terminal resized while no card is shown | decided | `Show` resizes the region, so the rows are drawn at the width shown, not cut at the region's old one (A3.9) | `TestCardEngine/show_after_other_width`, `TestCardScreen/reflow_while_hidden` | PW2: `Show` resizes only on a change in the card's own width |
+| S11 (amended) | No free break in a row of `Body` or `Details`: a real glyph at the edge | decided | the real edge glyph is drawn escaped; two lines that differ only in a real `_` where the other has a space draw differently (A3.10) | `TestCardClean/break_glyph_escaped` | PS11c: the glyph not escaped |
+
+Recount: rows 140, decided 134, out of scope 6, open 0.

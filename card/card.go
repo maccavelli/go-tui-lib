@@ -2,11 +2,16 @@ package card
 
 import (
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/maccavelli/go-tui-lib/v2/glyph"
+	"github.com/maccavelli/go-tui-lib/v2/inline"
+	"github.com/maccavelli/go-tui-lib/v2/internal/lineinput"
 	"github.com/maccavelli/go-tui-lib/v2/internal/sanitize"
+	"github.com/maccavelli/go-tui-lib/v2/keymap"
+	"github.com/maccavelli/go-tui-lib/v2/lineedit"
 	"github.com/maccavelli/go-tui-lib/v2/msgcat"
 	"github.com/maccavelli/go-tui-lib/v2/safetext"
 )
@@ -48,15 +53,18 @@ type model struct {
 // state is what changes while a card is shown: the highlight, the details
 // and an open field.
 type state struct {
-	hl      int    // the highlighted item
-	details bool   // whether the details are shown
-	open    int    // the item whose field is open, or -1
-	text    string // the open field's text, as shown
+	hl      int  // the highlighted item
+	details bool // whether the details are shown
+	open    int  // the item whose field is open, or -1
 }
 
-// Card is one prompt card, drawn by View. Build it with NewCard: the zero
-// value is not usable. A Card is not safe for concurrent use: one goroutine
-// drives it, as one drives the region it is drawn in.
+// Card is one prompt card, an engine that does no I/O: the host gives it
+// the width, each decoded input and the time, and drains NextEvent, writing
+// each CardWrite's bytes to the terminal, until CardDone gives the
+// Selection (docs/decisions/0023-MADR-line-mode-components.md D2). Build it
+// with NewCard: the zero value is not usable. A Card is not safe for
+// concurrent use: one goroutine drives it, as one drives the region it is
+// drawn in.
 type Card struct {
 	cfg   config
 	rules safetext.Rules
@@ -64,6 +72,24 @@ type Card struct {
 	g     glyph.Set
 	m     model
 	st    state
+
+	region *inline.Region
+	keys   *keymap.Keymap
+	disp   *keymap.Dispatcher
+
+	shown    bool      // this card is the one drawn in the region
+	started  bool      // it has drawn, so its arm delay runs
+	armed    time.Time // before this, Enter and digits are dropped
+	cells    int       // the width it is drawn at
+	lastCell int       // the grid cell last highlighted, for up from Extra
+	lines    map[string]*lineinput.Line
+	pending  bool // a key sequence waits for its next key
+	due      time.Time
+	expire   keymap.TimeoutMsg
+	done     bool
+	resp     Selection
+	doneEcho string // what was left in the scrollback, once done
+	events   []CardEvent
 }
 
 // NewCard is a card for c, configured by o. It returns an error that wraps
@@ -79,6 +105,7 @@ func NewCard(c Content, o ...Option) (*Card, error) {
 		frame:       true,
 		echo:        true,
 		digits:      true,
+		textLimit:   DefaultTextLimit,
 	}
 	cfg.rules.Visible = true
 	for _, opt := range o {
@@ -99,6 +126,22 @@ func NewCard(c Content, o ...Option) (*Card, error) {
 	}
 	k.m = k.build(c)
 	k.st = state{hl: k.m.def, open: -1}
+	k.lastCell = k.m.firstOfLastRow()
+	k.setHL(k.m.def)
+	k.lines = map[string]*lineinput.Line{}
+	k.region = cfg.region
+	if k.region == nil {
+		k.region = inline.NewRegion(inline.WithMethod(cfg.method))
+	}
+	k.keys = cfg.keys
+	if k.keys == nil {
+		km, err := keymap.New(keymap.Settings{}, append(DefaultRules(), lineedit.DefaultRules()...))
+		if err != nil {
+			panic(err) // the defaults are fixed: an error is a bug
+		}
+		k.keys = km
+	}
+	k.disp = keymap.NewDispatcher(k.keys)
 	return k, nil
 }
 
@@ -106,6 +149,16 @@ func NewCard(c Content, o ...Option) (*Card, error) {
 // keeps the SGR and the links the rules keep, so that no rules clean less
 // than Line does, and the rules that keep SGR still do (0032-MADR V15).
 func (k *Card) clean(s string) string { return safetext.Clean(safetext.Clean(s, k.rules), k.floor) }
+
+// cleanText is s, text typed or pasted into a field, under the card's rules
+// and the floor with colour never kept, whatever the rules keep: a field's
+// text holds no escape byte, so none can be built in it by a paste, a
+// deletion and more typing (0032-MADR A3.8).
+func (k *Card) cleanText(s string) string {
+	r := k.rules
+	r.KeepSGR, r.LinkSchemes = false, nil
+	return safetext.Clean(safetext.Clean(s, r), safetext.Line())
+}
 
 // msg is the card's text for id, from its catalogue or the default, cleaned.
 func (k *Card) msg(id msgcat.MessageID, args ...any) string {
@@ -220,5 +273,21 @@ func (k *Card) expandTabs(s string) string {
 
 // View is the card drawn at width cells: its rows, none wider than width,
 // and the row and column of the cursor, which is the highlighted choice's,
-// or the open field's. A width of 0 or less wraps and cuts nothing.
-func (k *Card) View(width int) (rows []string, row, col int) { return k.render(width) }
+// or the open field's. A width of 0 or less wraps and cuts nothing. Once the
+// card is done it is the rows left in the scrollback, with the cursor at
+// their end. It changes nothing.
+func (k *Card) View(width int) (rows []string, row, col int) {
+	if !k.done {
+		return k.render(width)
+	}
+	rows = k.finalRows(width)
+	if len(rows) == 0 {
+		return rows, 0, 0
+	}
+	last := len(rows) - 1
+	col = k.width(rows[last])
+	if width > 0 {
+		col = min(col, width-1)
+	}
+	return rows, last, col
+}

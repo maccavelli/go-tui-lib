@@ -1,0 +1,9 @@
+ 60|+----------------------------------------------------------+
+ 60|| Decision - 1 of 4                         [2mminion · tests[0m |
+ 60|| Which format should the report use?                      |
+ 60||  1  Use a JSON file                                      |
+ 60||  2  Use a Markdown file [33m(* recommended)[0m                  |
+ 60||  3  Use a YAML file                                      |
+ 60|| Other…: two words                                        |
+ 60|| [2menter submit - esc back[0m                                  |
+ 60|+----------------------------------------------------------+

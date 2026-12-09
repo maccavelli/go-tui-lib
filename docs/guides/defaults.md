@@ -259,8 +259,10 @@ record that is not there.
 ## card
 
 The prompt card ([0032-MADR](../decisions/0032-MADR-interactive-prompt-cards-for-line-mode-clis.md)).
-Its engine's controls (its region, keys, digits, text limit and arm delay)
-are added with the engine.
+A card is an engine that does no I/O, as `ask` is: the host gives it the
+width, the input and the time, and drains its events. It starts no
+goroutine or timer of its own, and has no deadline: it waits for input
+indefinitely.
 
 | Behaviour | Default | Control | Status |
 | :--- | :--- | :--- | :--- |
@@ -274,7 +276,15 @@ are added with the engine.
 | The host's header row above the card | none | `card.WithHeader` | built |
 | Rows the subject and body may take | 8, then cut with "? for more" | `card.WithSubjectRows`, `card.DefaultSubjectRows` | built |
 | Rows the details may take while shown | 12, the count of the rest the last | `card.WithDetailRows`, `card.DefaultDetailRows` | built |
-| What is left in the scrollback when a card is done | the title's left part, the subject and the answer | `card.WithoutEcho` | decided (0032-MADR-interactive-prompt-cards-for-line-mode-clis.md D6; built with the engine) |
+| What is left in the scrollback when a card is done | the title's left part, the subject and the answer | `card.WithoutEcho` | built |
+| The region the card is drawn in | its own, measured as the card is; a host shares one among its cards and shows one at a time | `card.WithRegion`, `card.Card.Show`, `card.Card.Hide` | built |
+| The keys, in `card.CardScope` and, in a field, `card.FieldScope` and `lineedit.ComposerScope` | `card.DefaultRules`: the arrows move, enter selects, tab and shift+tab ask for the next and previous prompt, ? toggles the details, esc skips or, in a field, goes back | `card.WithKeymap`, `card.DefaultRules`, the command IDs `card.MoveUpID` and its kin | built |
+| The digits | 1 to 9 pick the offer of that number, as enter does; they are outside the keymap | `card.WithoutDigits` | built |
+| ctrl+c | cancels, in a field too; outside the keymap | none: the process's own key (AGENTS.md, TUI convention 2) | floor |
+| A field's text | bounded at 2048 bytes, cleaned as typed, and never keeping colour or links, whatever `card.WithRules` keeps | `card.WithTextLimit`, `card.DefaultTextLimit` | built |
+| Enter and the digits just after the card first draws | act at once | `card.WithArmDelay` | built |
+| What esc does in the choices | `card.CardSkip`: the card stays live and the host decides | `card.SkipID`, `card.WithKeymap` | built |
+| What ends a card | a selection, ctrl+c, or the host's end of it | `card.Card.Cancel`, `card.Card.CancelWith`, `card.Card.Finish` | built |
 | Links the rules keep, where they keep SGR and name no schemes | `http`, `https` and `mailto` only | `card.WithRules`, `safetext.Rules` | built |
 | How the text being approved is cleaned: `Body`, `Details` | every control, escape sequence, bidirectional and zero-width character shown escaped, none dropped; a diff by `safetext.Strict` with its `Escape` option, tabs expanded; wrapped by cluster, no space dropped | `card.Content.Diff` | floor |
 

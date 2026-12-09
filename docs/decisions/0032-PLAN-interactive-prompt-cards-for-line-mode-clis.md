@@ -506,6 +506,10 @@ follows; P4 and later are unchanged except where named.
 | S8 | `TestCardClean/floor` | PS8 |
 | S9 | `TestCardClean/approval_spaces` | PS9 |
 | S4 (amended), S10 | `TestCardClean/rows_closed`, `…/break_space`; `glyph`'s `TestCardGlyphs` | PS4c, PS4d, PS10a, PS10b, PS10c |
+| S11 | `TestCardClean/break_glyph_edge` | PS11a, PS11b |
+| S11 (amended) | `TestCardClean/break_glyph_escaped` | PS11c |
+| S12 | `TestCardField/no_colour` | PF12, PF12b, PF12c |
+| S13 | `TestCardEngine/show_after_other_width`, `TestCardScreen/reflow_while_hidden` | PW2 |
 
 ### P4, a note
 
@@ -940,3 +944,208 @@ then commit (Recommended)" and, on the review's open design question,
   ./glyph/ ./internal/textwrap/` through `run-heavy`, `make apicheck`, and
   `make check-records markdownlint docs-check disclosure-check`: see the
   hand-back. `code-reviewer`: for the coordinator.
+
+### 2026-12-08, P4 (the engine), pass 1
+
+The owner's ruling at the start of P4, quoted: "Break earlier; at start of
+P4 (Recommended)", recorded first as the MADR's A3.7, row S11, with the two
+`glyph` test gaps of the review.
+
+* **Records first, before any code:** the MADR's A3 gains A3.7 and S11 (138
+  rows, 0 open); this PLAN's Amendment A3 gains S11's row. The glyph tests
+  now check `Space` is not empty in every tier, `TierLegacy` among them, and
+  that it is not `Join`, `Footnote`, `Control` or `Recommended`.
+* **S11 built:** `exactRows` breaks `Body` and `Details` by cluster at the
+  width; where a real break-space glyph of the set in use would sit at a
+  row's edge, the break moves back to the nearest place where neither side
+  is that glyph (`edgeFree`); a row may be shorter, and where no place in
+  the row is free the break stays. `TestCardClean/break_glyph_edge` (the
+  ASCII `_` and the Unicode open box, at the end and at the start of a row,
+  and the other tier's glyph as an ordinary character).
+* **Re-ground:** HEAD `14e6568`; the P4 facts (`ask/asker.go`, `pick/keys.go`,
+  `lineedit/keys.go`, `inline/region.go`, `internal/lineinput`) as cited, no
+  drift. 0030's three conformance tests are still not built, so E3 is held
+  as in P3 and PE3 is not planted.
+* **Built** (`card/`): `keys.go` (the ten command IDs, `CardScope`,
+  `FieldScope`, `DefaultRules`); `event.go` (`CardEventKind` by
+  `internal/enum`, `CardEvent`, `Selection`); `engine.go` (`Show`, `Hide`,
+  `Resize`, `Update`, `HandleInput`, `Timeout`, `HandleTimeout`, `Cancel`,
+  `CancelWith`, `Finish`, `NextEvent`, the keys, the digits, the arm delay,
+  the field, the done echo); `nav.go` (the highlight's moves); the options
+  `WithRegion`, `WithKeymap`, `WithTextLimit`, `WithoutDigits`,
+  `WithArmDelay` and `DefaultTextLimit`; `MsgEcho` and `MsgCanceled`;
+  `View` of a done card is its scrollback rows. The open field is
+  `internal/lineinput`'s line, kept by offer ID while the card lives; what a
+  key or a paste types is cleaned as it goes in (P3's note), one line,
+  bounded at the text limit.
+* **Outside the PLAN's P4 file list, in the same phase** (as P3's were
+  approved): `internal/conformance/enums_test.go` (`card.CardEventKind` in
+  the enum table, or `TestEveryEnumRoundTrips` fails), `docs/guides/defaults.md`
+  (the `## card` rows for the region, the keys, the digits, ctrl+c, the text
+  limit, the arm delay, Esc and what ends a card), `docs/architecture.md`
+  (the `card` rows) and `glyph/glyph_test.go` (the two test gaps above).
+* **Rows to tests** (`card/keys_test.go`, `engine_test.go`, `field_test.go`,
+  `layout`'s existing tests, a host on `inlinetest.Screen` in
+  `host_test.go`): V8, V9, V10, K1 to K9 and K11 to K14 and K17 to K19, F10,
+  A6 `TestCardKeys/*`; K10, K15, K16, L11 to L13, E1, H1 to H3, W1, N1 to N7,
+  I1 `TestCardEngine/*`; F1 to F9 and F11 `TestCardField/*` (two goldens, 24
+  files); L4 `TestCardResize/*`; L7, L15 `TestCardScreen/*`; L14
+  `TestCardBytes/*`; E1 also the conformance enum test. No test waits on
+  time or a goroutine: every time is the `now` a test gives.
+* **Readings the record does not spell out, taken here, for the coordinator
+  to confirm or amend:**
+  1. **`?` needs no card-side change.** A1's K7 says a kitty terminal reports
+     `?` as shift and `/` with the text `?`, and "PK7b: `?` matched by its
+     code alone". A first version normalised that key in the card; a probe
+     of eight encodings of `?` found the keymap's dispatcher gives
+     `card.details` for seven, with or without the normalising: `?`;
+     `ESC [ 47 ; 2 ; 63 u`; `ESC [ 63 ; 2 u`; `ESC [ 63 ; 1 ; 63 u`;
+     `ESC [ 63 u`; `ESC [ 47 ; 2 : 1 ; 63 u`; `ESC [ 63 : 47 ; 2 ; 63 u`.
+     The eighth, `ESC [ 47 ; 2 u` (shift and `/` with no text), gives
+     nothing, which is outside K7, there being no text to say it is `?`. The
+     normalising was dead code and is removed. `TestCardKeys/details_kitty`
+     holds four of the seven (`ESC [ 47 ; 2 ; 63 u`, `ESC [ 63 ; 2 u`,
+     `ESC [ 47 ; 2 : 1 ; 63 u`, `ESC [ 63 u`); PK7b is the binding's removal
+     (`?` bound to another key), caught by it and the details test, and
+     the MADR's A3 holds the redefinition (the P4 review, 2026-12-09).
+  2. **Up from the extra choices in a stacked grid** goes to the offer above
+     (the list's last cell); K19's "the cell last highlighted, else the first
+     present cell of the last row" is the unstacked grid's.
+  3. **Up and down in a grid** skip a row that has no present cell; down from
+     the last row reaches the first extra choice.
+  4. **`Resize` of a hidden card** keeps the width; `Show`'s own width always
+     applies, and the card gives the region a width only when it differs from
+     the last this card gave it (A1.1).
+  5. **`?` with the details shown** still hides them at a width where they
+     could not be shown, so the toggle is never stuck.
+  6. **`Finish`'s text** is the host's, trimmed and returned in `Selection`;
+     the echo shows it cleaned. A grid cell with no `Echo` is echoed as its
+     row and column words.
+  7. **A key sequence's replay** is typed into an open field and dropped in
+     the choices.
+* **Red:** `p4-red.txt` (a scratch copy whose engine entry points return at
+  once: exit 1, 59 failing lines, among them `TestCardEngine/*` and
+  `TestCardKeys/*`) and `p4-red-s11.txt` (`S11: ascii_end: width 5 draws
+  ["aaaa_" "bbbb" …`), saved in the scratch area.
+* **Plants** (go-shared `plant.py` at `e4deec5`, through `run-heavy`, the
+  whole set again, 123: "plants: 123 run, 120 caught, 3 not caught" and the
+  three, PS9, PS10a and PS10b, re-anchored after `exactRows` was rewritten
+  and then CAUGHT): P3's and the pass-2 and pass-3 plants, and 62 new: PV8,
+  PV9, PK1 to PK14, PK15, PK16b, PK17, PK17b, PK17c, PK18, PK19, PF2 to PF11,
+  PL4, PL4b, PL7, PL11 to PL15, PA6, PE1, PH1, PH1b to PH1d, PH2, PH3, PW1,
+  PN1 to PN3, PN5 to PN7, PS11a, PS11b, and, in `glyph`, PG1 (`Space` empty
+  in the ASCII set: `ASCII.Space is empty`) and PG2 (`Space` equal to
+  `Join`: `ASCII: Recommended, Footnote, Join, Space = ["*" "+" "-" "-"],
+  want …`; the exact-form check fails with the distinctness one, so PG2 does
+  not isolate it). Examples of the failure lines: PK17 `K17: Enter or a digit
+  acted inside the delay`; PK11 `K11: an unnamed key or a release did
+  something` (it first showed nothing failed: the dispatcher already
+  ignores a release, and the card's own release check mattered only for
+  ctrl+c, so the test gained the release of ctrl+c and Enter); PL15 `the
+  cursor is at 0,0 on "Decision · 1 of 4 …"; want the highlighted choice`.
+  PK7b was a mutant with no distinguishing input (see 1): probed, not
+  claimed. The first run of PK4, PF4, PN2, PN5 named a `want` text no failure
+  line held (the helper `selected` writes none), PL12 and PL15 did not
+  compile after the plant (an unused variable), PG1 failed another glyph
+  test: plants-file defects, fixed, then CAUGHT. No mutant was set aside as
+  equivalent.
+* **Fixes inside the pass:** `revive` (stutter on `CardEvent` and
+  `CardEventKind`: `//nolint:revive` with the reason, the names being the
+  MADR's D1; `finish` renamed `conclude`), `ineffassign` in `move`; the
+  open field's text moved from `state` to the line, and P3's field tests
+  open it as the engine does (`openField`).
+* **Docs:** `doc.go` (the engine), a doc comment on every exported name
+  added; `docs/guides/defaults.md` `## card` (eight rows added, seven
+  built and one floor, and the echo's row now built); `docs/architecture.md`. The guide, the
+  README and `CHANGELOG.md` (absent) are P6's.
+* **Gates:** `make pre-add-check FILES="…"` over the 23 Go files exit 0
+  (gofmt, golangci-lint on three GOOS, vet, test, tidy, govulncheck, and the
+  conformance suite in both modes); `make apicheck` exit 0, "against v2.12.1,
+  0 incompatible change(s)"; `env GOMAXPROCS=2 go test -race -count=50 ./card/
+  ./internal/textwrap/ ./glyph/` exit 0 on the session host (macOS) through
+  `run-heavy` and exit 0 on the Linux host through `run-on-host --need linux
+  --race` (card 22 s and 34 s); `go test -count=1 ./card/ ./glyph/ ./ask/...
+  ./internal/textwrap/` exit 0 on the Windows host through `run-on-host
+  --need windows` (A6); `make check-records markdownlint docs-check
+  disclosure-check`: see the hand-back. `code-reviewer`: for the coordinator.
+
+### 2026-12-09, P4 (the engine), pass 2: a deviation (the review's rulings)
+
+The review of P4's first pass judged the hidden card's silence, the echoes of
+`Finish` and `CancelWith`, ctrl+c, the text limit, raw IDs and the arm delay
+correct. The owner's rulings of 2026-12-08, quoted, each the recommendation,
+are the MADR's A3.8 to A3.10 (rows S12, S13 and S11 amended; 140 rows, 0
+open).
+
+The first agent of this pass was stopped part-way: the code, tests, plants
+and records below were written, and its macOS race run was still queued. A
+second agent finished the pass: it read the tree against the list, found the
+items built, did not redo them, and re-ran the macOS race run and the record
+checks (see Gates).
+
+* **"Never keep colour in fields (Recommended)"** (S12, amends A1.3). What a
+  key or a paste inserts into a field is cleaned by `cleanText`: the rules'
+  colour-keeping (`KeepSGR`, and a link's schemes) off, whatever `WithRules`
+  says, then `safetext.Line`. The drawn row and `Selection.Text` therefore
+  hold no escape byte, and no sequence can be built by a paste, a backspace,
+  cursor moves and typing. `TestCardField/no_colour`: under
+  `safetext.StatusLine()` a pasted `ESC [ 3 1 m red`, backspace, cursor moves
+  and typing leave no ESC in the drawn row or the selection; a paste of an
+  incomplete `ESC [ 3` followed by typing `1m` gives `1m`; rules that mark
+  what they remove show the colour as the `Control` glyph; typed text from a
+  hostile decoder, `x` and a sequence, is `x`; a label still keeps the colour
+  the rules keep. PF12 (the paste cleaned by `WithRules`), PF12b (the typed
+  text so), PF12c (the colour-keeping left on in `cleanText`): CAUGHT. PF12c
+  first showed nothing failed under `StatusLine()`, whose rules mark
+  nothing: the floor after it removes the colour silently either way; the
+  probe that tells them apart is rules that mark what they remove, which the
+  test now has.
+* **"Always resize on Show (Recommended)"** (S13, amends A1.1). `Show` and a
+  shown card's `Resize` always give the region the width, which the region
+  ignores at the width it has; the card's `given` is gone.
+  `TestCardEngine/show_after_other_width` runs the review's sequence on a
+  shared region and screen (A shown at 80 and hidden; B shown at 60 and
+  hidden; A resized hidden to 80; the terminal back at 80; A shown at 80) and
+  holds the rows to the width, before the change cut at 60;
+  `TestCardScreen/reflow_while_hidden` resizes the terminal by each kind with
+  no card shown. PW2 (a resize on a change of the card's own width only):
+  CAUGHT by the first.
+* **"Escape the edge glyph then (Recommended)"** (S11 amended, A3.7). Where
+  no break in a row is free of the real break-space glyph, the glyph at the
+  edge is drawn escaped, `\x5f` for the ASCII `_` and `␣` for the open
+  box, and the rows are laid out again with the longer text (a pass for each
+  glyph, bounded by the line's clusters). `TestCardClean/break_glyph_escaped`:
+  the review's two lines, `_a_a_a_a_a_ _a_a` and `_a_a_a_a_a___a_a`, at 11
+  cells, ASCII and Unicode, no frame, draw differently, with the escape in
+  both, no row over 11. PS11c (the glyph left as it is): CAUGHT. The earlier
+  case `no_other_break` of `break_glyph_edge` was dropped: at 2 cells the
+  escape is wider than the row and the frame's cut, `~`, takes it.
+* **Without a ruling.** The PLAN's account of the `?` probe is corrected
+  above (seven of eight encodings give the details; `ESC [ 47 ; 2 u`, with no
+  text, gives nothing, outside K7; the test holds four), and the MADR's A3
+  holds PK7b's redefinition and two reading notes: K19's wording covers only
+  the unstacked grid, A1.6 deciding the stacked one; D6 echoes a grid cell
+  with no `Echo` by its row and column words.
+* **Red:** `p4b-red.txt` in the scratch area: `TestCardClean/break_glyph_escaped`
+  (`S11: ascii: a space and the real glyph where it is draw the same`),
+  `TestCardEngine/show_after_other_width` (`S13: the first card, shown
+  again at 80, draws …` the rows cut), `TestCardField/no_colour` (`S12: an
+  escape byte is drawn in the field`; the selection `[31mrex1m`).
+* **Plants:** the whole set again through `run-heavy`, 128: "plants: 128 run,
+  128 caught, 0 not caught" (`p4g-plants.out`). Moved and re-anchored: PL11
+  and PW1 (`given` is gone), PL4 and PL4b, PF9 to PF10 (`cleanText`); new
+  PF12, PF12b, PF12c, PW2, PS11c.
+* **Docs:** `docs/guides/defaults.md`'s field-text row (never colour or
+  links), `Show`'s and `cleanText`'s comments; the MADR's A3 and this PLAN's
+  Amendment A3.
+* **Gates:** `make pre-add-check FILES="…"` over the 23 Go files exit 0;
+  `make apicheck` exit 0 (0 incompatible against v2.12.1); `env GOMAXPROCS=2
+  go test -race -count=50 ./card/ ./internal/textwrap/ ./glyph/` exit 0 on
+  the Linux host through `run-on-host --need linux --race` (card 38 s);
+  `go test -count=1 ./card/ ./glyph/ ./ask/... ./internal/textwrap/` exit 0
+  on the Windows host through `run-on-host --need windows`; `make
+  check-records markdownlint docs-check disclosure-check` exit 0. The same
+  race run on the macOS host through `run-heavy` was interrupted in the
+  queue behind other builders (the first agent's); the second agent re-ran
+  it: exit 0 (card 23 s), and the record checks again after this edit,
+  exit 0. `code-reviewer`: for the coordinator.

@@ -1,0 +1,9 @@
+100|╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+100|│ Decision · 1 of 4                                                                 [2mminion · tests[0m │
+100|│ Which format should the report use?                                                              │
+100|│  1  Use a JSON file                                                                              │
+100|│  2  Use a Markdown file [33m(★ recommended)[0m                                                          │
+100|│  3  Use a YAML file                                                                              │
+100|│ Other…: two words                                                                                │
+100|│ [2menter submit · esc back[0m                                                                          │
+100|╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

@@ -16,6 +16,21 @@
 // approved goes in Body; Subject is a short label. An offer's ID is the
 // host's: it is compared and returned exactly as given, and never drawn.
 //
+// A Card is an engine that does no I/O, as ask's Asker is
+// (docs/decisions/0023-MADR-line-mode-components.md D2): the host shows it
+// at a width (Show) in an inline.Region, which a host shares among its
+// cards, one shown at a time; gives it each decoded input and the time
+// (HandleInput, HandleTimeout); and drains NextEvent, writing each
+// CardWrite's bytes to the terminal, until CardDone gives the Selection.
+// CardNext, CardPrevious and CardSkip ask the host for another prompt and
+// leave the card live; CardDetails says the details were toggled. A card
+// has no deadline of its own: it waits for input indefinitely, and nothing
+// is selected by time. The host ends a card with Cancel, CancelWith or
+// Finish. ctrl+c cancels, outside the keymap, and a digit picks the offer
+// of that number as Enter does; the other keys are commands bound in CardScope
+// and FieldScope (DefaultRules), which a program's keymap rebinds
+// (WithKeymap).
+//
 // The card draws within the width it is given, in cells measured by
 // WithMethod, with its glyphs from WithGlyphs and its colour from
 // WithPaint, whose zero value writes no colour. It reads no environment: a

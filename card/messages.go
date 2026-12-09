@@ -41,6 +41,11 @@ const (
 	MsgHintSubmit msgcat.MessageID = "card.hint-submit"
 	// MsgHintBack is the hint for Esc in a field.
 	MsgHintBack msgcat.MessageID = "card.hint-back"
+	// MsgEcho is an answer with the text of its field, left in the
+	// scrollback: the offer's echo, then the text.
+	MsgEcho msgcat.MessageID = "card.echo"
+	// MsgCanceled is the echo of a card canceled.
+	MsgCanceled msgcat.MessageID = "card.canceled"
 )
 
 // Messages is the card's words in English, its defaults, by ID: where a
@@ -61,5 +66,7 @@ func Messages() msgcat.Table {
 		MsgHintSkip:       "esc skip",
 		MsgHintSubmit:     "enter submit",
 		MsgHintBack:       "esc back",
+		MsgEcho:           "%[1]s: %[2]s",
+		MsgCanceled:       "cancel",
 	}
 }

@@ -275,11 +275,17 @@ func TestCardGlyphs(t *testing.T) {
 	}
 	for _, tier := range []Tier{TierUnicode, TierLegacy, TierASCII} {
 		set := tier.Set()
-		if set.Recommended == "" || set.Footnote == "" || set.Join == "" {
+		if set.Recommended == "" || set.Footnote == "" || set.Join == "" || set.Space == "" {
 			t.Errorf("%s has an empty card glyph", tier)
 		}
 		if set.Footnote == set.Control || set.Footnote == set.Recommended || set.Control == set.Recommended {
 			t.Errorf("%s: Footnote, Control and Recommended are not three marks", tier)
+		}
+		// Space stands for a space at a row break: it is its own mark.
+		for name, g := range map[string]string{"Join": set.Join, "Footnote": set.Footnote, "Control": set.Control, "Recommended": set.Recommended} {
+			if set.Space == g {
+				t.Errorf("%s: Space %q is the same mark as %s", tier, set.Space, name)
+			}
 		}
 	}
 	// Set stays comparable.

@@ -44,6 +44,7 @@ func as[T ~uint8 | ~uint16 | ~int](n int64) any { return T(n) }
 // fails, and so does an entry the scan does not find.
 var enums = map[string]func(int64) any{
 	"ask.AskerEventKind":         as[ask.AskerEventKind],
+	"card.CardEventKind":         as[card.CardEventKind],
 	"card.Field":                 as[card.Field],
 	"command.Danger":             as[command.Danger],
 	"inline.Reflow":              as[inline.Reflow],
