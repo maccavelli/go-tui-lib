@@ -256,6 +256,28 @@ record that is not there.
 | The overlay's question: its method and glyphs | the workspace's | `ask/asktea.WithAsk` | built |
 | Esc in the overlay | closes it, the question canceled | `workspace.EscConsumer` | decided (0008-MADR-command-palette.md) |
 
+## card
+
+The prompt card ([0032-MADR](../decisions/0032-MADR-interactive-prompt-cards-for-line-mode-clis.md)).
+Its engine's controls (its region, keys, digits, text limit and arm delay)
+are added with the engine.
+
+| Behaviour | Default | Control | Status |
+| :--- | :--- | :--- | :--- |
+| How text is measured | `ansi.WcWidth` | `card.WithMethod` | built |
+| The glyphs: the frame, the cursor, the cut, the marks, the hint's arrows | Unicode; an empty field filled from the matching tier | `card.WithGlyphs` | built |
+| A space at a row break in text being approved | drawn as `glyph.Set.Space` (`␣`; ASCII `_`), so it is seen | `card.WithGlyphs`, `glyph.Set` | built |
+| Colour | none: the highlight is the cursor glyph, the recommended mark a glyph and a word | `card.WithPaint`, `card.Paint` | built |
+| How label-like text is cleaned: kind, asker, subject, labels, note, echoes, the catalogue's words | `safetext.Line` with `Visible`, never less | `card.WithRules` | built |
+| Its own words | English | `card.WithCatalog`, `card.Messages` | built |
+| The frame | drawn from `card.MinFrameWidth` cells | `card.WithoutFrame`, `card.MinFrameWidth` | built |
+| The host's header row above the card | none | `card.WithHeader` | built |
+| Rows the subject and body may take | 8, then cut with "? for more" | `card.WithSubjectRows`, `card.DefaultSubjectRows` | built |
+| Rows the details may take while shown | 12, the count of the rest the last | `card.WithDetailRows`, `card.DefaultDetailRows` | built |
+| What is left in the scrollback when a card is done | the title's left part, the subject and the answer | `card.WithoutEcho` | decided (0032-MADR-interactive-prompt-cards-for-line-mode-clis.md D6; built with the engine) |
+| Links the rules keep, where they keep SGR and name no schemes | `http`, `https` and `mailto` only | `card.WithRules`, `safetext.Rules` | built |
+| How the text being approved is cleaned: `Body`, `Details` | every control, escape sequence, bidirectional and zero-width character shown escaped, none dropped; a diff by `safetext.Strict` with its `Escape` option, tabs expanded; wrapped by cluster, no space dropped | `card.Content.Diff` | floor |
+
 ## pick
 
 | Behaviour | Default | Control | Status |

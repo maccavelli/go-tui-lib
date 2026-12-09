@@ -1,0 +1,16 @@
+ 60|+----------------------------------------------------------+
+ 60|| Permission - 1 of 4                       [2mminion · tests[0m |
+ 60|| Run command                                              |
+ 60|| git diff --cached --stat                                 |
+ 60|| [1m>1  Allow - once [0m[33m(* recommended)[0m                         |
+ 60||  2  Allow - session                                      |
+ 60||  3  Allow - project                                      |
+ 60||  4  Allow - everywhere                                   |
+ 60||  5  Reject - once (hides the tool)                       |
+ 60||  6  Reject - session                                     |
+ 60||  7  Reject - project                                     |
+ 60||  8  Reject - everywhere                                  |
+ 60|| [2m“Always” saves: git diff *[0m                               |
+ 60||  9  Approve all 4 once                                   |
+ 60|| [2mup/down/left/right move - 1-9 pick - enter select[0m        |
+ 60|+----------------------------------------------------------+

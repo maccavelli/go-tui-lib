@@ -1,0 +1,10 @@
+ 14|⏸ Agent paused
+ 60|╭──────────────────────────────────────────────────────────╮
+ 60|│ Decision · 1 of 4                         minion · tests │
+ 60|│ Which format should the report use?                      │
+ 60|│  1  Use a JSON file                                      │
+ 60|│ ▸2  Use a Markdown file (★ recommended)                  │
+ 60|│  3  Use a YAML file                                      │
+ 60|│  4  Other…                                               │
+ 60|│ ↑↓ move · 1-4 pick · enter select · tab next · esc skip  │
+ 60|╰──────────────────────────────────────────────────────────╯

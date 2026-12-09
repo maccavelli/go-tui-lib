@@ -1,5 +1,5 @@
 // Package textwrap wraps display text in cells: the one wrapping that ask
-// uses and card will share (docs/decisions/0032-MADR-interactive-prompt-cards-for-line-mode-clis.md
+// and card share (docs/decisions/0032-MADR-interactive-prompt-cards-for-line-mode-clis.md
 // D1). It was ask's own, moved here unchanged. Words cleans a string into
 // words, Flow lays words out in rows no wider than a width, and Pieces
 // breaks a word wider than a row by grapheme cluster.
@@ -131,11 +131,20 @@ func Flow(m ansi.Method, width int, lead string, toks []Word, hang int) []string
 
 // Pieces is s broken by grapheme cluster into a first piece of at most
 // first cells and the rest of at most rest; a cluster wider than its
-// piece's room is a piece of its own.
+// piece's room is a piece of its own. An escape sequence in s is one
+// unbreakable unit of no width: it goes with the text after it, and one at
+// the end with the last piece.
 func Pieces(m ansi.Method, s string, first, rest int) []string {
 	var out []string
-	cur, curW, room := "", 0, first
+	cur, curW, room, pending := "", 0, first, ""
 	for s != "" {
+		if s[0] == ansi.ESC {
+			_, _, n, _ := ansi.DecodeSequence(s, 0, nil)
+			n = max(n, 1)
+			pending += s[:n]
+			s = s[n:]
+			continue
+		}
 		c, _ := ansi.FirstGraphemeCluster(s, m)
 		s = s[len(c):]
 		cw := m.StringWidth(c)
@@ -143,8 +152,9 @@ func Pieces(m ansi.Method, s string, first, rest int) []string {
 			out = append(out, cur)
 			cur, curW, room = "", 0, rest
 		}
-		cur += c
+		cur += pending + c
+		pending = ""
 		curW += cw
 	}
-	return append(out, cur)
+	return append(out, cur+pending)
 }

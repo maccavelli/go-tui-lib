@@ -1,0 +1,10 @@
+ 24|Permission · 1 of 4 min…
+ 11|Run command
+ 24|git diff --cached --stat
+ 12|        once
+ 10|Allow   ▸1
+ 10|Reject   5
+ 24|“Always” saves: git diff
+  1|*
+ 22| 9  Approve all 4 once
+ 22|↑↓←→ move · 1 5 9 pick

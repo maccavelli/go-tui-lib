@@ -1,0 +1,11 @@
+ 60|╭──────────────────────────────────────────────────────────╮
+ 60|│ Permission · 1 of 4                       [2mminion · tests[0m │
+ 60|│ Run command                                              │
+ 60|│ git diff --cached --stat                                 │
+ 60|│         once  session  project  everywhere               │
+ 60|│ Allow   [1m▸1[0m     2        3        4                       │
+ 60|│ Reject   5     6        7        8                       │
+ 60|│ [2m“Always” saves: git diff *[0m                               │
+ 60|│  9  Approve all 4 once                                   │
+ 60|│ [2m↑↓←→ move · 1-9 pick · enter select · tab next[0m           │
+ 60|╰──────────────────────────────────────────────────────────╯

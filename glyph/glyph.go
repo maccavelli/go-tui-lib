@@ -86,6 +86,10 @@ type Set struct {
 	// Join separates the parts of a line, such as a title's kind and place
 	// (0032-MADR D4; 0026-PLAN-agent-widgets.md Step 2 names it the same).
 	Join string
+	// Space stands for a space that falls where text being approved is
+	// broken onto a new row, so that the space is seen and not lost at the
+	// end or the start of a row (0032-MADR A3, S10).
+	Space string
 	// Keys are the modifier and arrow labels a key binding is shown with.
 	Keys KeyGlyphs
 }
@@ -137,7 +141,7 @@ func Unicode() Set {
 		Heading:   "▸",
 		MeterFill: "━", MeterTrack: "╌",
 		Control:     "␛",
-		Recommended: "★", Footnote: "†", Join: "·",
+		Recommended: "★", Footnote: "†", Join: "·", Space: "␣",
 		Keys: KeyGlyphs{
 			Option: "⌥", Command: "⌘", Control: "⌃", Shift: "⇧",
 			Up: "↑", Down: "↓", Left: "←", Right: "→",
@@ -171,7 +175,7 @@ func ASCII() Set {
 		Heading:   ">",
 		MeterFill: "#", MeterTrack: "-",
 		Control:     "^",
-		Recommended: "*", Footnote: "+", Join: "-",
+		Recommended: "*", Footnote: "+", Join: "-", Space: "_",
 		Keys: KeyGlyphs{
 			Option: "opt+", Command: "cmd+", Control: "ctrl+", Shift: "shift+",
 			Up: "up", Down: "down", Left: "left", Right: "right",

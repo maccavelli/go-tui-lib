@@ -107,6 +107,10 @@ func TestPieces(t *testing.T) {
 		{"fits", "ab", 5, 5, []string{"ab"}},
 		{"no_room_first", "ab", 0, 2, []string{"", "ab"}},
 		{"first_under_rest", "abcde", 1, 3, []string{"a", "bcd", "e"}},
+		// An escape sequence is one unbreakable unit of no width: it goes
+		// with the text after it, and a trailing one with the last piece.
+		{"sgr_whole", "\x1b[31mAAAA\x1b[0m", 2, 2, []string{"\x1b[31mAA", "AA\x1b[0m"}},
+		{"osc8_whole", "\x1b]8;;https://e.com/a b\x07AAA\x1b]8;;\x07", 2, 2, []string{"\x1b]8;;https://e.com/a b\x07AA", "A\x1b]8;;\x07"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if got := Pieces(ansi.WcWidth, c.in, c.first, c.rest); !slices.Equal(got, c.want) {

@@ -1,0 +1,60 @@
+ 24|Permission needing a lo…
+  3|Run
+ 24|longwordlongwordlongword
+ 24|longwordlongwordlongword
+ 24|longwordlongwordlongword
+ 24|longwordlongwordlongword
+ 24|git diff --cached --stat
+  9|[1m▸1  Allow[0m
+ 24|[1m    longwordlongwordlong[0m
+ 24|[1m    wordlongwordlongword[0m
+ 24|[1m    longwordlongwordlong[0m
+ 24|[1m    wordlongwordlongword[0m
+ 22|[1m    longwordlongword ·[0m
+ 24|[1m    oncelongwordlongword[0m
+ 24|[1m    longwordlongwordlong[0m
+ 24|[1m    wordlongwordlongword[0m
+ 24|[1m    longwordlongwordlong[0m
+ 24|[1m    wordlongwordlongword[0m
+  9| 2  Allow
+ 24|    longwordlongwordlong
+ 24|    wordlongwordlongword
+ 24|    longwordlongwordlong
+ 24|    wordlongwordlongword
+ 22|    longwordlongword ·
+ 11|    session
+  9| 3  Allow
+ 24|    longwordlongwordlong
+ 24|    wordlongwordlongword
+ 24|    longwordlongwordlong
+ 24|    wordlongwordlongword
+ 22|    longwordlongword ·
+ 11|    project
+  9| 4  Allow
+ 24|    longwordlongwordlong
+ 24|    wordlongwordlongword
+ 24|    longwordlongwordlong
+ 24|    wordlongwordlongword
+ 22|    longwordlongword ·
+ 14|    everywhere
+ 12| 5  Reject ·
+ 24|    oncelongwordlongword
+ 24|    longwordlongwordlong
+ 24|    wordlongwordlongword
+ 24|    longwordlongwordlong
+ 24|    wordlongwordlongword
+ 20| 6  Reject · session
+ 20| 7  Reject · project
+ 23| 8  Reject · everywhere
+  4|[2mnote[0m
+ 24|[2mlongwordlongwordlongword[0m
+ 24|[2mlongwordlongwordlongword[0m
+ 24|[2mlongwordlongwordlongword[0m
+ 24|[2mlongwordlongwordlongword[0m
+ 15| 9  Approve all
+ 24|    longwordlongwordlong
+ 24|    wordlongwordlongword
+ 24|    longwordlongwordlong
+ 24|    wordlongwordlongword
+ 20|    longwordlongword
+ 20|[2m↑↓←→ move · 1-9 pick[0m

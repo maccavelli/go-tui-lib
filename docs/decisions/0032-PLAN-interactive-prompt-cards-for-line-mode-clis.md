@@ -473,6 +473,46 @@ The re-read gains `inline/region.go:210`, `internal/sanitize/sanitize.go:134`,
   replaces them with another card's `Show` (H3); the text being approved
   goes in `Body`, and `Subject` is a short label (U1).
 
+## Amendment A3, 2026-12-08: the MADR's A3 (the P3 review)
+
+The owner's rulings on the code review of P3's first pass, quoted, each the
+recommendation: R1 "Approve as a dated deviation (Recommended)"; R2 "Source
+lines left out (Recommended)"; R3 "Show them visibly in diffs
+(Recommended)"; R4 "Reset per row + safe schemes (Recommended)". The MADR's
+A3 decides them as rows S1 to S9 (136 rows, 0 open). They change P3 as
+follows; P4 and later are unchanged except where named.
+
+### P3, amended
+
+* **Files added to P3 (R1, a dated deviation):** `docs/architecture.md`,
+  `docs/guides/defaults.md` and `internal/conformance/enums_test.go`, with
+  the reasons the execution record gives. `internal/textwrap/textwrap.go`
+  (and its test) change too: `Pieces` treats an escape sequence as one unit
+  of no width (S6); `ask`'s goldens and tests stay byte-identical.
+* **Behaviour:** the details' count line counts source lines (S2); a diff's
+  details are cleaned by `Strict` with `Escape` (S3); a row with kept SGR or
+  an open link ends it, and kept links default to `http`, `https` and
+  `mailto` (S4, S5); kept sequences are not split (S6); a blank label is
+  empty (S7); the floor is tested (S8); text being approved is broken by
+  cluster with no space dropped (S9).
+
+| Row | Test | Plant |
+| :--- | :--- | :--- |
+| S2 | `TestCardLayout/details_count` | PS2 |
+| S3 | `TestCardClean/diff_visible`, `…/details_rules` | PS3, PS3b |
+| S4, S5 | `TestCardClean/sgr_reset`, `…/link_schemes` | PS4, PS4b, PS5 |
+| S6 | `TestCardLayout/sgr_wrap`; `TestPieces/sgr_whole`, `…/osc8_whole` | PS6a, PS6b, PS6c |
+| S7 | `TestNewCard/empty_offer_blank_label` | PS7 |
+| S8 | `TestCardClean/floor` | PS8 |
+| S9 | `TestCardClean/approval_spaces` | PS9 |
+| S4 (amended), S10 | `TestCardClean/rows_closed`, `…/break_space`; `glyph`'s `TestCardGlyphs` | PS4c, PS4d, PS10a, PS10b, PS10c |
+
+### P4, a note
+
+The open field's text (`state.text`, drawn by `fieldRow`) is drawn as it is:
+P4's field cleans what it inserts (typed text and a paste) before the layout
+draws it, as D7 and A1.3 say.
+
 ## Follow-ups
 
 Found by the confirmation of A2 (2026-12-08); none is a row, and none is in
@@ -614,7 +654,7 @@ this PLAN's scope unless the owner pulls it in.
 * **Plants** ("plants: 7 run, 7 caught, 0 not caught"): PE5 and PE5b as in
   pass 1; PE5d (the over-wide-cluster guard `if false`): `Flow = ["日" "  本"
   "  語"], want ["日" "本" "語"]`; PE5e (`HasPrefix` for the space test):
-  `Words("a ́c") = [{a 1} {c 1}], want [{a ́c 1}]`; PE5f (the cleaning
+  `Words("a \u0301c") = [{a 1} {c 1}], want [{a \u0301c 1}]`; PE5f (the cleaning
   skipped): `Words("a\x1b[2Jb") = [{a[2Jb 1}], want [{ab 1}]`; PE5g
   (`Pieces`' `first < rest` clause dropped): `Pieces = ["a" "b"], want ["" "ab"]`;
   PE5h (the hang guard removed): `Flow = ["ab" "c" "d"], want ["ab" "cd"]`.
@@ -651,7 +691,7 @@ this PLAN's scope unless the owner pulls it in.
   (Recommended)".
 * **Done:** two `TestFlow` rows, `blank_lead_zero_width_first` and
   `blank_lead_zero_width_first_hang`, the two inputs above, the selector
-  written as the Go escape `️` in the source (the first writing held
+  written as the Go escape `\uFE0F` in the source (the first writing held
   the raw character and was corrected in this pass; the other invisible or
   composed characters of the test file, the combining acute and the
   family emoji's joiners, are escaped too, leaving only the visible CJK
@@ -663,3 +703,240 @@ this PLAN's scope unless the owner pulls it in.
 * **Gates:** see the hand-back (pre-add-check on the test file, `go test`
   of `internal/textwrap` and `ask/...` through `run-heavy`, the documents'
   checks).
+
+### 2026-12-08, P3 (content, layout and look), pass 1
+
+* **Re-ground:** HEAD `f3f0657`; `inline/region.go`, `ask`, `glyph`
+  (`Recommended`, `Footnote`, `Join`, built in P1) and `safetext` (`Clean`,
+  `Command`, `Strict`, `Line`) as cited. 0030's three conformance tests
+  (`TestStatefulTypesStateTheirContracts`, `TestEveryPackageHasAnExample`,
+  `TestEveryExportedNameIsDocumented`) do not exist at the base, so E3 is
+  held by a doc comment on every exported name and a package comment with
+  the stability line, and named here, not built. No drift.
+* **Built** (`card/`): `doc.go`; `content.go` (`Content` with `Diff`,
+  `Offer`, `Grid`, `GridRow`, `Field` by `internal/enum`, `ErrContent`,
+  validation V2 to V7 and V11); `messages.go` (14 IDs); `options.go`
+  (`Option`, `Paint`, `WithMethod`, `WithGlyphs`, `WithPaint`, `WithRules`,
+  `WithCatalog`, `WithHeader`, `WithSubjectRows`, `WithDetailRows`,
+  `WithoutFrame`, `WithoutEcho`, `MinFrameWidth` 30, `DefaultSubjectRows` 8,
+  `DefaultDetailRows` 12); `glyphs.go` (A2.5's fill by tier); `card.go`
+  (`Card`, `NewCard`, `View`, the cleaning per field, A1.3 and A2.2);
+  `layout.go` and `grid.go` (the parts of D4). `Card` and `NewCard` are
+  P3's because the PLAN's own P3 rows are `TestNewCard/...` and the layout
+  needs a card; the engine (`Show`, `HandleInput` and the rest) is P4's.
+  The state a layout draws (highlight, details, an open field) is an
+  unexported struct P4 will drive; P3's tests set it directly.
+* **Outside the PLAN's P3 file list, in the same phase:**
+  `internal/conformance/enums_test.go` (`card.Field` in the enum table, or
+  `TestEveryEnumRoundTrips` fails), `docs/guides/defaults.md` (a `## card`
+  section, rule 7) and `docs/architecture.md` (the dependency list, the
+  package table, the cores sentence, the tree, `internal/textwrap`'s row).
+* **Readings the record does not spell out, taken here, for the
+  coordinator to confirm or amend:**
+  1. **The floor and `KeepSGR`.** D9 says text is cleaned by `WithRules`
+     "never below `safetext.Line`", and V15 says SGR in labels is removed
+     "unless `WithRules` keeps SGR". `ask` applies `sanitize.Line` after its
+     rules, which strips SGR whatever the rules keep, so its `KeepSGR`
+     never acts (`ask`'s `TestRules` "weaker"). `card` applies
+     `safetext.Line` as the floor with the rules' own `KeepSGR` and
+     `LinkSchemes`, so V15 holds, and it splits label text into words
+     itself, since `textwrap.Words` cleans again and strips the SGR.
+  2. **Spaces in approval text.** `Body` and `Details` are wrapped with the
+     runs of spaces kept, since collapsing them would change what an
+     approved command appears to say.
+  3. **Details bound.** `WithDetailRows(n)` bounds the detail rows to `n`,
+     the last of them the "… K more lines" line: `n-1` rows of text.
+  4. **Numbers and the hint.** A grid's numbers are by position (`row ×
+     columns + column + 1`), so a missing cell or column keeps the rest's;
+     the hint joins a run of two or more as "a-b".
+  5. **Messages.** The ellipsis and the recommended glyph reach the
+     catalogue's words as arguments (`MsgDetailsMore`, `MsgRecommended`), so
+     an ASCII card writes ASCII (A3); each hint item is one message, key and
+     word together.
+  6. **A newline in a `Diff` details line** (kept by `Strict`) starts a
+     new details row.
+* **Rows to tests.** V1 `TestCardLayout/decision`; V2 to V7 and V11
+  `TestNewCard/*`; V10 `TestCardLayout/grid_missing`; V12 `…/long`; V13
+  `…/subject_bound`; V14 and V15 `TestCardClean/labels` and `…/sgr`; V16,
+  V17 `TestCardLayout/position`, `…/no_title`; L1 to L3 `…/decision`,
+  `…/permission_grid`, `…/permission_list`; L5, L6, L8
+  `…/frameless_narrow`, `…/zero_width`, `…/frameless`; L10 `…/header`; A1
+  to A3 the goldens, `…/no_sgr`, `…/colour`, `…/ascii_only`; A5 `…/wide`;
+  A8 `TestCardCatalog`; A9 `…/empty_glyphs`; C1 to C3, K20, L9, I2 as the
+  P3 table names them; V18 to V20, U1 and I1 `TestCardClean/*`; E2
+  `TestCoresAreCharmFree`, `TestNoPackageOwnsTheTerminal`. Beyond the
+  table, for the layout P4 drives: `…/field_list`, `…/field_grid`,
+  `…/cursor`, `…/hint_fits`. 168 golden files, a sample of them read in full (the colour and
+  no-colour sets, UTF-8 and ASCII, at 24, 60 and 100 cells).
+* **Red:** the same tests on a scratch copy with the layout stubbed to
+  draw nothing: exit 1, `panic: runtime error: index out of range [4] with
+  length 0` in the layout subtests, and the goldens failing (saved at
+  `p3-red.txt` in the scratch area).
+* **Plants** (go-shared `plant.py` at `e4deec5`, 44, through `run-heavy`):
+  PV1 to PV7, PV10 to PV20, PL1 to PL3, PL5, PL6, PL8, PL10, PA1 to PA3,
+  PA5, PA8, PA9, PA9b, PC1 to PC3, PK20, PK20b (the hint cut rather than
+  dropped from the right), PL9, PI2, PU1, PI1, PF1, PE2 (a Bubble Tea
+  import: the cores test names `card`) and PE2b (`os.Stdout`:
+  `card/card.go:215 uses os.Stdout`), each CAUGHT; the first failure line
+  of each is in `p3b-plants.out`, `p3c-plants.out` in the scratch area. A
+  plant's own tests are the family (`TestNewCard`, `TestCardLayout`,
+  `TestCardClean`, `TestCardCatalog`), with a `want` text for the row's own
+  failure line, since a layout plant fails the goldens of every card. The
+  first run did not catch five, each a defect of the plants file, not of a
+  test: PV5's `if false` left a variable unused (a compile error); PL2,
+  PL3 and PC3 named code that `grid.go`'s refactor then moved; PA5's first
+  plant (`len(s)`) panicked with "negative Repeat count" rather than failing
+  a row, so it became `len([]rune(s))`, CAUGHT `tuitest: decision
+  color.utf8.60: line 5 differs` (run alone, directly). PL1's and PA5's
+  `want` texts were corrected. No mutant was set aside as equivalent.
+* **Fixes inside the pass:** the first grid function was one 77-point
+  function (`gocognit`), now `measure`, `gridRows`, `stackedRows` and
+  `gridNotes`; `TestCardLayout`'s 27 subtests became a table of functions;
+  a failure line printed the whole card with `%v`; the invisible and
+  combining characters of the test source are Go escapes (the visible
+  ellipsis, box and quote characters of a few lines are raw).
+* **Docs:** a package comment and a doc comment on every exported name;
+  `docs/guides/defaults.md` `## card` (eleven rows: nine built, one
+  decided with the engine, one floor); `docs/architecture.md`. `README.md`,
+  the guide and `CHANGELOG.md` (absent) are P6's.
+* **Gates:** `make pre-add-check FILES="…"` over the twelve Go files
+  exit 0 (gofmt, golangci-lint on three GOOS with depguard's `charmfree`
+  listing `card`, vet, test, tidy, govulncheck); `go test -count=1
+  ./internal/conformance/ ./card/ ./ask/... ./glyph/ ./internal/textwrap/`
+  exit 0 through `run-heavy` (conformance 117 s, with `card` in `cores` and
+  `card.Field` round-tripping); `make apicheck` exit 0, "against v2.12.1, 0
+  incompatible change(s)". The Linux and Windows runs and `-race` are P4's
+  and the Verification section's, not P3's. `code-reviewer`: for the
+  coordinator.
+
+### 2026-12-08, P3, a dated deviation (R1)
+
+The owner's ruling on the review of P3's first pass, quoted: R1 "Approve as
+a dated deviation (Recommended)". P3 changed three files its PLAN's P3 list
+does not name: `internal/conformance/enums_test.go` (`card.Field` in the
+enum table, or `TestEveryEnumRoundTrips` fails), `docs/guides/defaults.md`
+(a `## card` section, the PLAN's rule 7) and `docs/architecture.md` (the
+cores and the package's place). They are P3's. The MADR's A3 records it as
+S1, with R2 to R4 (S2 to S5) and the review's other findings (S6 to S9).
+
+### 2026-12-08, P3 (content, layout and look), pass 2 (review: fix required)
+
+* **Rulings built (the MADR's A3):** R2, S2: the details' "… N more lines"
+  counts the details' own lines not wholly shown, so N does not depend on
+  the width (`detailBlock`). R3, S3: a `Diff` details line is cleaned by
+  `Strict` with `Escape`, so bidirectional and zero-width characters, and
+  escape sequences, are shown escaped and none is dropped; tabs are then
+  expanded. The record says "marks": `safetext` has no rule that marks a
+  dropped non-sequence character with `Control`'s glyph, so a mark is the
+  escape's text (a reading, for the coordinator to confirm). R4, S4, S5: a
+  row with kept SGR or an open link ends it before the border (`closeRow`);
+  rules that keep SGR and links and name no `LinkSchemes` keep `http`,
+  `https` and `mailto`.
+* **Fixes without a ruling (S6 to S9):** kept escape sequences are one
+  unit of no width. `textwrap.Pieces` takes a sequence whole, with the text
+  after it (`TestPieces/sgr_whole`, `…/osc8_whole`); `ask`'s tests and
+  goldens are unchanged (`ask` cleans every escape out). `card`'s own
+  word splitter does the same, so a space inside an OSC 8 body is no break.
+  A label of spaces or tabs is empty (`strings.TrimSpace`). The floor has
+  its test. Text being approved (`Body`, `Details`) is broken by cluster at
+  the width, with no space dropped at a wrap point or a line's end (the
+  review's option "wrap without dropping spaces"), so it is no longer
+  wrapped at spaces; the subject and labels still are.
+* **Docs:** `Content.Diff`, `ErrContent`'s and `Option`'s comments (they
+  named `Update` and `NewTyped`, which P4 and P5 build); `doc.go`;
+  `docs/guides/defaults.md` (a row for the link-scheme default, the
+  approval row); the MADR's A3 and this PLAN's Amendment A3.
+* **For P4:** the open field's text is drawn as it is (`fieldRow`); P4's
+  field cleans what it inserts before it is drawn.
+* **Red:** the new tests failed before the code, `p3b-red.txt` (the card
+  tests: `TestNewCard/empty_offer_blank_label`, `…_spaces`,
+  `TestCardLayout/sgr_wrap`, `…/details_count`, `TestCardClean/diff_visible`,
+  `…/sgr_reset`, `…/link_schemes`, `…/approval_spaces`; the floor test
+  passed, since the floor existed, and is held by its plant) and
+  `p3b-red-textwrap.txt` (`TestPieces/sgr_whole`: `Pieces = ["\x1b[3" "1m"
+  "AA" "AA\x1b" "[0" "m"]`).
+* **Plants:** the whole set again through `run-heavy`, 56: "plants: 56 run,
+  56 caught, 0 not caught" (`p3e-plants.out`). New: PS2 (the count is of
+  rows) CAUGHT `S2: width 40: the count is 8, but 4 of 6 lines are left
+  out`; PS3 and PS3b (the drop is silent) `V19: with Diff, a removed
+  sequence or control is not shown`; PS4 (no reset) `S4: the row … does not
+  reset before its border`; PS4b `…leaves its link open`; PS5 (every scheme
+  kept) `S5: under the default schemes`; PS6a (a space inside a sequence
+  breaks it) `S6: the probe's link was not kept`; PS6b (`Pieces` splits a
+  sequence, seen from `card`) `S6: width 40: a sequence is split in the row
+  "│     AAAA…\x1b │"`; PS6c (the same, in `textwrap`) `Pieces =
+  ["\x1b[3" "1m" "AA" "AA\x1b" "[0" "m"], want ["\x1b[31mAA"
+  "AA\x1b[0m"]`; PS7 (a blank label accepted); PS8 (the floor removed)
+  `S8: the floor did not hold under weaker rules`; PS9 (a row's trailing
+  spaces trimmed) `S9: "rm -rf a       b" drawn as "rm -rf a     b"`. PV5 and
+  PL9 were re-anchored (their code moved); the first run of PV5, PS4, PS4b
+  and PS7 failed to compile (an unused variable or import after the plant)
+  and PS2's anchor was wrong: plants-file defects, fixed, then CAUGHT. No
+  mutant was set aside as equivalent.
+* **Fixes inside the pass:** the test source had raw invisible characters
+  (the tool that wrote it turned `\u` escapes into the characters); every
+  one is a Go escape again (`esc3.py` in the scratch area, then checked:
+  only the visible ellipsis, box, quote and CJK characters remain raw).
+  `TestCardClean`'s subtests became a table of functions, as
+  `TestCardLayout`'s are, for `gocognit`.
+* **Gates:** `make pre-add-check FILES="…"` over the fourteen Go files
+  exit 0; `go test -count=1 ./internal/conformance/ ./card/ ./ask/...
+  ./glyph/ ./internal/textwrap/` exit 0 through `run-heavy` (conformance
+  107 s; `ask`'s goldens unchanged); `make apicheck` exit 0, 0 incompatible
+  against v2.12.1; `make check-records markdownlint docs-check
+  disclosure-check` exit 0. `code-reviewer`: for the coordinator.
+
+### 2026-12-08, P3, pass 3: a deviation (B1, B2 and a ruling)
+
+The owner's rulings on the review of P3's second pass, quoted: "Fix both,
+then commit (Recommended)" and, on the review's open design question,
+"Visible glyph for a break space (Recommended)". The MADR's A3 records them
+(A3.5, A3.6, S4 amended, S10). No code of another phase changed.
+
+* **B1.** The header row, drawn outside the frame, was not ended
+  (`closeRow` ran on body rows only): it is now. The colon form of an SGR
+  (`ESC [ 38:5:1 m`) was not matched by `sgrSeq`: it is. The other row
+  types that can carry kept SGR (the title's left and right, the subject, a
+  label, the note, the hint) are body rows, which `closeRow` already ended;
+  `TestCardClean/rows_closed` checks all of them, and the header, at two
+  widths, the colon form among them, with the probe asserting that the
+  colon form is kept at all.
+* **B2.** The MADR held the raw characters U+202E and U+200B where it
+  quotes `QuoteToASCII`'s output: written as the escape text. A scan of
+  both 0032 records, every `card/` source, `internal/textwrap`, `glyph`,
+  `docs/guides/defaults.md`, `docs/architecture.md` and the conformance test
+  files for raw invisible, format, combining and control characters
+  (`scaninv.py` in the scratch area) found those two and no other; the
+  scan is clean after the fix and was rerun at the end. (The goldens hold
+  the card's output, a family emoji among it: data, not source.)
+* **S10.** `glyph.Set` gains `Space` (`U+2423` in the Unicode set, `_` in
+  the ASCII set, one cell in each tier, so 82 glyphs a set); in `Body` and
+  `Details` a space that falls at a row break, at the end of a row or the
+  start of the next, is drawn as it. A break that is not at a space draws
+  none. `TestCardClean/approval_spaces` maps the glyph back to a space and
+  still finds the line whole. A new field of `glyph.Set` is an addition:
+  `make apicheck` reports 0 incompatible changes. The distinct-marks test
+  holds `Footnote`, `Control` and `Recommended` apart; `Space` is checked
+  by its own forms and its twin differing.
+* **Red:** `p3c-red-glyph.txt` (`set.Space undefined`) and `p3c-red.txt`
+  (`TestCardClean/rows_closed`: `S4: width 40: the row "\x1b[31mhdr" leaves
+  SGR "31" open`, and the colon form's row; `TestCardClean/break_space`: `S10:
+  end_of_row: width 9 draws ["rm -rf / " "home/x" …`).
+* **Plants:** the whole set again, 61 (`p3g-plants.out`): 60 caught and one
+  anchor moved (PL10, the header's return, re-anchored and CAUGHT alone):
+  every plant now CAUGHT. New: PS4c (the header not ended) `S4: width 40:
+  the row "\x1b[31mhdr" leaves SGR "31" open`; PS4d (the colon form not
+  matched) `… leaves SGR "38:5:1" open`; PS10a (the end-of-row space not
+  drawn) `S10: end_of_row: width 9 draws ["rm -rf / " "home/x" …`; PS10b
+  (the start-of-row one) `S10: start_of_row: width 8 draws ["rm -rf /" "
+  home/x" …`; PS10c (the ASCII glyph as `U+2423`) `glyph_test.go:138:
+  ASCII.Space = "␣" holds U+2423, which is not printable ASCII`. No mutant
+  was set aside as equivalent.
+* **Docs:** `glyph`'s field comment; `Content.Body`'s; `docs/architecture.md`'s
+  `glyph` row; `docs/guides/defaults.md` (a `## card` row for the break
+  space); the MADR's A3 and this PLAN's Amendment A3.
+* **Gates:** `make pre-add-check FILES="…"` over the seventeen Go files
+  exit 0; `go test -count=1 ./internal/conformance/ ./card/ ./ask/...
+  ./glyph/ ./internal/textwrap/` through `run-heavy`, `make apicheck`, and
+  `make check-records markdownlint docs-check disclosure-check`: see the
+  hand-back. `code-reviewer`: for the coordinator.

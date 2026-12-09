@@ -1,0 +1,12 @@
+100|╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+100|│ Permission · 1 of 4                                                               minion · tests │
+100|│ Run command                                                                                      │
+100|│ git diff --cached --stat                                                                         │
+100|│         once  session  project  everywhere                                                       │
+100|│ Allow   ▸1★    2        3        4                                                               │
+100|│ Reject   5     6        7        8                                                               │
+100|│ Allow · once (★ recommended)                                                                     │
+100|│ “Always” saves: git diff *                                                                       │
+100|│  9  Approve all 4 once                                                                           │
+100|│ ↑↓←→ move · 1-9 pick · enter select · tab next · esc skip                                        │
+100|╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

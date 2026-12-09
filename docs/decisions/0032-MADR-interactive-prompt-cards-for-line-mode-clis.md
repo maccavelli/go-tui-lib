@@ -459,7 +459,10 @@ decides K17, L9, Q1 and Q2, amends V4, V5, V10, V14, V15, K3, K7, K10, L4,
 L11, L12, L14, A1, A4, A7, T1, E4, O3 and G3, and adds 21 rows. Where this
 table and A1 differ, A1 holds.)* *(2026-12-08: [A2](#a2-2026-12-08-the-delta-review-record-pass-3)
 amends H1, H2, K16, K17, L11, A4, A9, K20 and T9 and adds 7 rows: 127
-rows, 0 open. Where they differ, A2 holds.)*
+rows, 0 open. Where they differ, A2 holds.)* *(2026-12-08:
+[A3](#a3-2026-12-08-the-p3-builds-review) decides the P3 review's rulings,
+amends L9, V19, V20, V15 and S4's outcomes and adds S1 to S10: 137 rows, 0
+open. Where they differ, A3 holds.)*
 
 | Row | Condition | Status | Outcome | Test | Plant |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -924,3 +927,101 @@ H3, T12, U1). Out of scope 6 (X1 to X6). Open 0.
 
 * gobble-cli's 0086 gets a note: its permission card puts the command in
   `Body`, not in the title (`internal/cli/permission.go:87`).
+
+### A3 (2026-12-08): the P3 build's review
+
+The code review of P3's first pass (a pass to fix, by the coordinator) found
+four things the owner ruled on, and six that need no ruling. The owner's
+rulings of 2026-12-08, relayed by the coordinator, are quoted below. Where
+D1 to D10, the state table, A1 or A2 differ from A3, A3 holds. The record
+stays `accepted`.
+
+#### The rulings
+
+| Item | Finding | The owner's ruling, quoted | Amends |
+| :--- | :--- | :--- | :--- |
+| A3.1 | P3 touched `docs/architecture.md`, `docs/guides/defaults.md` and `internal/conformance/enums_test.go`, which its PLAN's file list does not name | "Approve as a dated deviation (Recommended)" | PLAN P3 |
+| A3.2 | The details' "… N more lines" counted wrapped rows, so N changed with the width | "Source lines left out (Recommended)" | A1.10; L9 |
+| A3.3 | A diff's bidirectional and zero-width characters were dropped by `Strict` with no sign | "Show them visibly in diffs (Recommended)" | A1.3, A2.2; V19, V20 |
+| A3.4 | A label with kept SGR could leave a colour open past its row, and kept links had no scheme default | "Reset per row + safe schemes (Recommended)" | A1.3; V15 |
+
+#### What changes
+
+* **A3.1.** The three files are P3's, with the reasons the PLAN's execution
+  record gives: the enum table must name `card.Field` or
+  `TestEveryEnumRoundTrips` fails; `docs/guides/defaults.md` takes each
+  default in the phase that adds it (the PLAN's rule 7); `docs/architecture.md`
+  lists the cores and the package's place.
+* **A3.2.** `WithDetailRows(n)` bounds the detail rows to `n`: when the
+  rows of all the lines fit, all are shown; else whole source lines are shown
+  while they fit in `n - 1` rows, then the catalogue's "… K more lines",
+  where K is the number of the details' own lines not wholly shown. A first
+  line too long for the room shows its first `n - 1` rows and counts among
+  the K. K is the same at any width where the same lines are shown.
+* **A3.3.** A `Diff` details line is cleaned by `safetext.Strict()` with its
+  `Escape` option: tabs and line breaks kept, and every control, escape
+  sequence, bidirectional and zero-width character shown as the escape
+  `strconv.QuoteToASCII` writes (`\u202e`, `\u200b`, `\x1b`), none dropped.
+  Tabs are then expanded to stops of 8 cells (A2.2). A mark is the escape's
+  text: `safetext` has no rule that marks a dropped non-sequence character
+  with `Control`'s glyph, and none is added here.
+* **A3.4.** A row that carries SGR the rules kept ends with a reset, and a
+  row that leaves a kept link open ends it, so no style runs past the row,
+  into the border or the next row. Rules that keep SGR and links
+  (`KeepSGR`) and name no `LinkSchemes` keep `http`, `https` and `mailto`
+  only; a program that names schemes has its own.
+* **Without a ruling, decided as rows.** A kept escape sequence is one
+  unit of no width: it is not split across rows, and a space inside one is
+  not a break (S6). A label of spaces or tabs is empty (S7). The floor of
+  `safetext.Line` holds under weaker `WithRules` (S8). Text being approved
+  is broken by cluster, at the width, with no space dropped at a wrap point
+  or at a line's end (S9), so `Body` and `Details` are not wrapped at
+  spaces; the subject and labels still are (D4 item 4, for them).
+
+#### Rows added
+
+| Row | Condition | Status | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| S1 | The P3 build's three files outside its PLAN's list (A3.1) | decided | approved as P3's | none (scope) | none |
+| S2 | Details taller than their rows, at two widths | decided | the count is of the details' own lines not wholly shown; the same count for the same lines at any width (A3.2) | `TestCardLayout/details_count` | PS2: the count is of rows |
+| S3 | A bidirectional or zero-width character, or an escape sequence, in a `Diff` details line | decided | shown escaped, none dropped; tabs still expanded (A3.3) | `TestCardClean/diff_visible`, `…/details_rules` | PS3: the drop is silent again |
+| S4 | A label with an unterminated kept SGR, or an unterminated kept link | decided | its row ends with a reset, or the link's end, before the border (A3.4) | `TestCardClean/sgr_reset` | PS4: no reset; PS4b: the link left open |
+| S5 | Rules that keep links and name no schemes; a program that names its own | decided | `http`, `https` and `mailto` only; a `file:` link is removed; the program's own schemes stand (A3.4) | `TestCardClean/link_schemes` | PS5: every scheme kept |
+| S6 | A kept SGR or OSC 8 sequence at a wrap point, with a space inside it | decided | the sequence is whole on one row; no row holds half of one | `TestCardLayout/sgr_wrap`; `internal/textwrap`'s `TestPieces/sgr_whole`, `…/osc8_whole` | PS6a: a space inside a sequence breaks it; PS6b, PS6c: `Pieces` splits a sequence |
+| S7 | An offer whose label is only spaces or tabs | decided | `ErrContent`, as an empty label | `TestNewCard/empty_offer_blank_label` | PS7: a blank label accepted |
+| S8 | `WithRules` weaker than `safetext.Line` (tabs, line breaks, bidirectional controls kept) | decided | the floor holds: tabs and line breaks one space, bidirectional controls removed | `TestCardClean/floor` | PS8: the rules alone |
+| S9 | Text being approved with a run of spaces at a wrap point or at the end of a line | decided | every space shown; the rows run together are the line | `TestCardClean/approval_spaces` | PS9: a row's trailing spaces trimmed |
+
+#### Recount
+
+Rows: 136. Decided 130: A2's 121 and the 9 added here (S1 to S9). Out of
+scope 6 (X1 to X6). Open 0.
+
+#### A3, pass 3 (2026-12-08): two fixes and a ruling
+
+The code review of P3's second pass found S4 not fully met and left one
+design question. The owner's rulings of 2026-12-08, relayed by the
+coordinator, quoted: "Fix both, then commit (Recommended)" and, on the
+question of a space that falls where text being approved is broken onto a
+new row, "Visible glyph for a break space (Recommended)".
+
+* **A3.5 (amends S4).** The header row, which is drawn outside the frame,
+  is ended like every other row; and the colon form of an SGR
+  (`ESC [ 38:5:1 m`) counts as an SGR to end. Every row type that can carry
+  kept SGR is checked: the title's left and right, the subject, a label, the
+  note and the hint are body rows, which are ended; the header was the one
+  row that was not.
+* **A3.6 (S10).** In `Body` and `Details`, a space that falls at a row
+  break, at the end of a row or at the start of the next, is drawn as a
+  glyph: `glyph.Set.Space`, `U+2423` (open box) in the Unicode set and `_`
+  in the ASCII set, one cell in each tier, so that "rm -rf / " broken before
+  "home/x" shows its space. The set's `Space` is filled like any glyph
+  (A2.5). A break that is not at a space draws none.
+
+| Row | Condition | Status | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| S4 (amended) | A kept SGR or link left open in the header, or an SGR in the colon form | decided | every row that carries one is ended (A3.5) | `TestCardClean/rows_closed` | PS4c: the header not ended; PS4d: the colon form not matched |
+| S10 | A space where `Body` or `Details` breaks onto a new row, in each tier | decided | drawn as `glyph.Set.Space` at the end of the row or the start of the next; none where the break is not at a space (A3.6) | `TestCardClean/break_space`; `glyph`'s `TestCardGlyphs` | PS10a: the end-of-row space not drawn; PS10b: the start-of-row one; PS10c: the ASCII glyph not ASCII |
+
+Recount: rows 137, decided 131, out of scope 6, open 0. *(A3's recount
+above, 136, is the count before this addition.)*

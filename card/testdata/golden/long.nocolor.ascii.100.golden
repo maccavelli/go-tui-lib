@@ -1,0 +1,32 @@
+100|+--------------------------------------------------------------------------------------------------+
+100|| Permission needing a long look - 1 of 4            an asker with a very long name indeed · tests |
+100|| Run                                                                                              |
+100|| longwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongword |
+100|| git diff --cached --stat                                                                         |
+100|| >1  Allow                                                                                        |
+100||     longwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlong |
+100||     word -                                                                                       |
+100||     oncelongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongword |
+100||     longword                                                                                     |
+100||  2  Allow                                                                                        |
+100||     longwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlong |
+100||     word - session                                                                               |
+100||  3  Allow                                                                                        |
+100||     longwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlong |
+100||     word - project                                                                               |
+100||  4  Allow                                                                                        |
+100||     longwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlong |
+100||     word - everywhere                                                                            |
+100||  5  Reject -                                                                                     |
+100||     oncelongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongword |
+100||     longword                                                                                     |
+100||  6  Reject - session                                                                             |
+100||  7  Reject - project                                                                             |
+100||  8  Reject - everywhere                                                                          |
+100|| note                                                                                             |
+100|| longwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongword |
+100||  9  Approve all                                                                                  |
+100||     longwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlongwordlong |
+100||     word                                                                                         |
+100|| up/down/left/right move - 1-9 pick - enter select - tab next - esc skip                          |
+100|+--------------------------------------------------------------------------------------------------+

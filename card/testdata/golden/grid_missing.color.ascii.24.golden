@@ -1,0 +1,10 @@
+ 24|Permission - 1 of 4 [2mmin~[0m
+ 11|Run command
+ 24|git diff --cached --stat
+ 12|        once
+ 10|Allow   [1m>1[0m
+ 10|Reject   5
+ 24|[2m“Always” saves: git diff[0m
+  1|[2m*[0m
+ 22| 9  Approve all 4 once
+ 23|[2mup/down/left/right move[0m

@@ -17,6 +17,7 @@ import (
 // by a record.
 var cores = []string{
 	"ask",
+	"card",
 	"command",
 	"frame",
 	"fuzzy",

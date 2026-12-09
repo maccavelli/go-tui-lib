@@ -1,0 +1,10 @@
+ 60|╭──────────────────────────────────────────────────────────╮
+ 60|│ Decision · 1 of 4                         [2mminion · tests[0m │
+ 60|│ abcd␛e                                                   │
+ 60|│ a\u202eb\u200bc\ad\x1b[2Je                               │
+ 60|│  1  Use a JSON file                                      │
+ 60|│ [1m▸2  Use a Markdown file [0m[33m(★ recommended)[0m                  │
+ 60|│  3  Use a YAML file                                      │
+ 60|│  4  Other…                                               │
+ 60|│ [2m↑↓ move · 1-4 pick · enter select · tab next · esc skip[0m  │
+ 60|╰──────────────────────────────────────────────────────────╯

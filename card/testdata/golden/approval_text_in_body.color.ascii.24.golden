@@ -1,0 +1,10 @@
+ 24|Decision - 1 of 4 [2mminio~[0m
+  6|abcd^e
+ 24|a\u202eb\u200bc\ad\x1b[2
+  2|Je
+ 19| 1  Use a JSON file
+ 23|[1m>2  Use a Markdown file[0m
+ 19|[1m    [0m[33m(* recommended)[0m
+ 19| 3  Use a YAML file
+ 10| 4  Other…
+ 23|[2mup/down move - 1-4 pick[0m

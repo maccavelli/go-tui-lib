@@ -1,0 +1,11 @@
+ 60|+----------------------------------------------------------+
+ 60|| Permission - 1 of 4                       [2mminion · tests[0m |
+ 60|| Run command                                              |
+ 60|| git diff --cached --stat                                 |
+ 60||         once                                             |
+ 60|| Allow   [1m>1[0m                                               |
+ 60|| Reject   5                                               |
+ 60|| [2m“Always” saves: git diff *[0m                               |
+ 60||  9  Approve all 4 once                                   |
+ 60|| [2mup/down/left/right move - 1 5 9 pick - enter select[0m      |
+ 60|+----------------------------------------------------------+

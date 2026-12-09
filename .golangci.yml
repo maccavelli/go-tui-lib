@@ -108,6 +108,7 @@ linters:
           list-mode: lax
           files:
             - "**/ask/*.go"
+            - "**/card/*.go"
             - "**/command/*.go"
             - "**/frame/*.go"
             - "**/fuzzy/*.go"

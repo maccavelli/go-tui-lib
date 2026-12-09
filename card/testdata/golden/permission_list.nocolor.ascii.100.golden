@@ -1,0 +1,9 @@
+100|Permission - 1 of 4                                                                   minion · tests
+ 11|Run command
+ 24|git diff --cached --stat
+ 42|        once  session  project  everywhere
+ 34|Allow   >1     2        3        4
+ 34|Reject   5     6        7        8
+ 26|“Always” saves: git diff *
+ 22| 9  Approve all 4 once
+ 71|up/down/left/right move - 1-9 pick - enter select - tab next - esc skip

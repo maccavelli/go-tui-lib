@@ -1,0 +1,12 @@
+ 60|+----------------------------------------------------------+
+ 60|| Permission - 1 of 4                       minion · tests |
+ 60|| Run command                                              |
+ 60|| git diff --cached --stat                                 |
+ 60||         once  session  project  everywhere               |
+ 60|| Allow   >1*    2        3        4                       |
+ 60|| Reject   5     6        7        8                       |
+ 60|| Allow - once (* recommended)                             |
+ 60|| “Always” saves: git diff *                               |
+ 60||  9  Approve all 4 once                                   |
+ 60|| up/down/left/right move - 1-9 pick - enter select        |
+ 60|+----------------------------------------------------------+

@@ -1,0 +1,9 @@
+100|╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+100|│ Decision · 1 of 4                                                                 minion · tests │
+100|│ Which format should the report use?                                                              │
+100|│  1  Use a JSON file                                                                              │
+100|│ ▸2  Use a Markdown file (★ recommended)                                                          │
+100|│  3  Use a YAML file                                                                              │
+100|│  4  Other…                                                                                       │
+100|│ ↑↓ move · 1-4 pick · enter select · tab next · esc skip                                          │
+100|╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

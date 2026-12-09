@@ -50,9 +50,9 @@ func TestEveryGlyphIsOneCell(t *testing.T) {
 				t.Errorf("%s = %q is %d runes, want 1", path, s, utf8.RuneCountInString(s))
 			}
 		})
-		// 4 borders × 13 glyphs, plus 29 single glyphs.
-		if n != 81 {
-			t.Errorf("%s: walked %d glyphs, want 81", name, n)
+		// 4 borders × 13 glyphs, plus 30 single glyphs.
+		if n != 82 {
+			t.Errorf("%s: walked %d glyphs, want 82", name, n)
 		}
 	}
 }
@@ -153,8 +153,8 @@ func TestTierWidths(t *testing.T) {
 				t.Errorf("%s = %q is %d cells and %d runes, want 1 and 1", path, s, w, utf8.RuneCountInString(s))
 			}
 		})
-		if n != 81 {
-			t.Errorf("%s: walked %d glyphs, want 81", tier, n)
+		if n != 82 {
+			t.Errorf("%s: walked %d glyphs, want 82", tier, n)
 		}
 	}
 }
@@ -251,14 +251,14 @@ func TestFor(t *testing.T) {
 // tier, the ASCII forms are ASCII, each differs from its twin, and Footnote,
 // Control and Recommended are three marks in each tier.
 func TestCardGlyphs(t *testing.T) {
-	want := map[string][3]string{
-		"Unicode": {"★", "†", "·"},
-		"ASCII":   {"*", "+", "-"},
+	want := map[string][4]string{
+		"Unicode": {"★", "†", "·", "␣"},
+		"ASCII":   {"*", "+", "-", "_"},
 	}
 	for name, set := range map[string]Set{"Unicode": Unicode(), "ASCII": ASCII()} {
-		got := [3]string{set.Recommended, set.Footnote, set.Join}
+		got := [4]string{set.Recommended, set.Footnote, set.Join, set.Space}
 		if got != want[name] {
-			t.Errorf("%s: Recommended, Footnote, Join = %q, want %q", name, got, want[name])
+			t.Errorf("%s: Recommended, Footnote, Join, Space = %q, want %q", name, got, want[name])
 		}
 		for i, s := range got {
 			if w := ansi.StringWidth(s); w != 1 {
@@ -270,7 +270,7 @@ func TestCardGlyphs(t *testing.T) {
 		}
 	}
 	u, a := Unicode(), ASCII()
-	if u.Recommended == a.Recommended || u.Footnote == a.Footnote || u.Join == a.Join {
+	if u.Recommended == a.Recommended || u.Footnote == a.Footnote || u.Join == a.Join || u.Space == a.Space {
 		t.Error("a card glyph equals its ASCII twin")
 	}
 	for _, tier := range []Tier{TierUnicode, TierLegacy, TierASCII} {

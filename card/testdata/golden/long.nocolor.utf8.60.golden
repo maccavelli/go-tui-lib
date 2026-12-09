@@ -1,0 +1,37 @@
+ 60|╭──────────────────────────────────────────────────────────╮
+ 60|│ Permission needing a long look · 1 of 4 an asker with a… │
+ 60|│ Run                                                      │
+ 60|│ longwordlongwordlongwordlongwordlongwordlongwordlongword │
+ 60|│ longwordlongwordlongwordlongwordlongword                 │
+ 60|│ git diff --cached --stat                                 │
+ 60|│ ▸1  Allow                                                │
+ 60|│     longwordlongwordlongwordlongwordlongwordlongwordlong │
+ 60|│     wordlongwordlongwordlongwordlongwordlongword ·       │
+ 60|│     oncelongwordlongwordlongwordlongwordlongwordlongword │
+ 60|│     longwordlongwordlongwordlongwordlongwordlongword     │
+ 60|│  2  Allow                                                │
+ 60|│     longwordlongwordlongwordlongwordlongwordlongwordlong │
+ 60|│     wordlongwordlongwordlongwordlongwordlongword ·       │
+ 60|│     session                                              │
+ 60|│  3  Allow                                                │
+ 60|│     longwordlongwordlongwordlongwordlongwordlongwordlong │
+ 60|│     wordlongwordlongwordlongwordlongwordlongword ·       │
+ 60|│     project                                              │
+ 60|│  4  Allow                                                │
+ 60|│     longwordlongwordlongwordlongwordlongwordlongwordlong │
+ 60|│     wordlongwordlongwordlongwordlongwordlongword ·       │
+ 60|│     everywhere                                           │
+ 60|│  5  Reject ·                                             │
+ 60|│     oncelongwordlongwordlongwordlongwordlongwordlongword │
+ 60|│     longwordlongwordlongwordlongwordlongwordlongword     │
+ 60|│  6  Reject · session                                     │
+ 60|│  7  Reject · project                                     │
+ 60|│  8  Reject · everywhere                                  │
+ 60|│ note                                                     │
+ 60|│ longwordlongwordlongwordlongwordlongwordlongwordlongword │
+ 60|│ longwordlongwordlongwordlongwordlongword                 │
+ 60|│  9  Approve all                                          │
+ 60|│     longwordlongwordlongwordlongwordlongwordlongwordlong │
+ 60|│     wordlongwordlongwordlongwordlongwordlongword         │
+ 60|│ ↑↓←→ move · 1-9 pick · enter select · tab next           │
+ 60|╰──────────────────────────────────────────────────────────╯

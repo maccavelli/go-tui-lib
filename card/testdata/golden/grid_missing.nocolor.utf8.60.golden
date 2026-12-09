@@ -1,0 +1,11 @@
+ 60|╭──────────────────────────────────────────────────────────╮
+ 60|│ Permission · 1 of 4                       minion · tests │
+ 60|│ Run command                                              │
+ 60|│ git diff --cached --stat                                 │
+ 60|│         once                                             │
+ 60|│ Allow   ▸1                                               │
+ 60|│ Reject   5                                               │
+ 60|│ “Always” saves: git diff *                               │
+ 60|│  9  Approve all 4 once                                   │
+ 60|│ ↑↓←→ move · 1 5 9 pick · enter select · tab next         │
+ 60|╰──────────────────────────────────────────────────────────╯

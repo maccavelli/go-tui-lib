@@ -1,0 +1,10 @@
+ 14|⏸ Agent paused
+ 24|Decision - 1 of 4 minio~
+ 23|Which format should the
+ 11|report use?
+ 19| 1  Use a JSON file
+ 23|>2  Use a Markdown file
+ 19|    (* recommended)
+ 19| 3  Use a YAML file
+ 10| 4  Other…
+ 23|up/down move - 1-4 pick
