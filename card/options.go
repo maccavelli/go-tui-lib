@@ -58,10 +58,13 @@ type config struct {
 	keys        *keymap.Keymap
 	textLimit   int
 	arm         time.Duration
+	// inputNotEchoed is WithInputNotEchoed, which only a Typed acts on.
+	inputNotEchoed bool
 }
 
-// Option configures NewCard, and NewTyped when it is built. It is opaque:
-// only this package's functions make one.
+// Option configures NewCard and NewTyped: a Typed acts on some and ignores
+// the others, and the comment on Typed names the ones it acts on. It is
+// opaque: only this package's functions make one.
 type Option interface{ apply(*config) }
 
 // optionFunc is a function used as an Option.
@@ -165,3 +168,11 @@ func WithoutDigits() Option { return optionFunc(func(c *config) { c.digits = fal
 // moves, Tab, ?, Esc and ctrl+c act at once. Zero, the default, arms at
 // once; a host that has a delay sets it.
 func WithArmDelay(d time.Duration) Option { return optionFunc(func(c *config) { c.arm = max(d, 0) }) }
+
+// WithInputNotEchoed tells a Typed that the host's input is not echoed to
+// its output, as a pipe's is not: after each line it reads, a Typed writes
+// the line break that ends the prompt's line itself, as the first thing it
+// writes in answer, a pick included. The default is a terminal's, which
+// echoes what is typed and its line break, and a Typed writes none. NewCard
+// ignores it.
+func WithInputNotEchoed() Option { return optionFunc(func(c *config) { c.inputNotEchoed = true }) }

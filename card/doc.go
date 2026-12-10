@@ -31,6 +31,16 @@
 // and FieldScope (DefaultRules), which a program's keymap rebinds
 // (WithKeymap).
 //
+// A Typed is the same content for input that is not a terminal, or that a
+// host gives plainly, such as a screen reader's: NewTyped, then Start at a
+// width and HandleLine for each line, draining NextEvent as a Card's is, and
+// Ask to ask it again after the host has gone to another prompt. It
+// writes plain text, one line at a time, with no escape byte, colour or
+// border, and never picks the default. It sends the same events a Card does
+// for the same input: a "?" that writes the details sends CardDetails first,
+// so a host handles both forms through one event stream. Dots is one glyph for each prompt of a
+// batch, for the host's header (WithHeader).
+//
 // The card draws within the width it is given, in cells measured by
 // WithMethod, with its glyphs from WithGlyphs and its colour from
 // WithPaint, whose zero value writes no colour. It reads no environment: a

@@ -104,9 +104,11 @@ deviation, recorded before any phase runs.
 1. **Stay inside the phase's files.** Anything else found is a deviation:
    stop, amend the pair, ask.
 2. **Every test is seen failing on its plant** before it is committed, on a
-   scratch copy (`python3 -m tools.verify mutate`) or a scratch export of
-   the commit before the phase; the working tree is never dirtied for it.
-   The failure line is quoted in the execution record.
+   scratch clone (go-shared's `scripts/plant.py`, at `e4deec5`, the runner
+   used since P1; not `python3 -m tools.verify mutate`, which counts a
+   compile error as a kill) or a scratch export of the commit before the
+   phase; the working tree is never dirtied for it. The failure line is
+   quoted in the execution record. (Amended 2026-12-10, A6.)
 3. **Goldens** are `tuitest.Golden` over `tuitest.Matrix{Widths: []int{24,
    60, 100}}`, written with `-tuitest.update` and read in full before they
    are committed; each test also checks every row with `tuitest.Fits`.
@@ -516,6 +518,144 @@ follows; P4 and later are unchanged except where named.
 The open field's text (`state.text`, drawn by `fieldRow`) is drawn as it is:
 P4's field cleans what it inserts (typed text and a paste) before the layout
 draws it, as D7 and A1.3 say.
+
+## Amendment A4, 2026-12-10: the MADR's A4 (the P5 review)
+
+The owner's rulings on the code review of P5's first pass, quoted by option
+label: "Approve as dated deviation (Recommended)"; "A separate Ask method";
+"An option for no echo (Recommended)"; "Ratify the narrowing
+(Recommended)"; "Also test on the Screen". The MADR's A4 decides them as
+rows T13 to T17 and amends T1, T2, T9 and A8 (145 rows, 0 open). They change
+P5 as follows; the other phases are unchanged.
+
+### P5, a dated deviation (2026-12-10)
+
+Files outside P5's list, approved: `card/messages.go` (six catalogue IDs and
+their English defaults: D8 and A1.7 put these words in the catalogue and no
+existing ID fits), `card/card_test.go` (the `TestCardCatalog` table, which
+fails the test unless it holds every word; and, with this amendment, a
+`Typed` driven through it), and comment edits in `card/doc.go` and
+`card/content.go`. The review's fixes add two more comment edits,
+`card/options.go` (what `Option` configures) and `card/event.go` (what
+`CardSkip` says), and `card/options.go` also takes the new option's
+definition. P5's list is these six files and its own.
+
+### P5, amended
+
+* **Names added to D1's list:** the method `Typed.Ask(width int)` and the
+  option `WithInputNotEchoed()` (A4.2, A4.3), both checked with
+  `python3 -m tools.verify names`.
+* **Files:** `card/typed.go`, `card/dots.go`, `card/typed_test.go`, and the
+  six above.
+* **Behaviour:** `Ask` re-asks a live `Typed` (T13); with
+  `WithInputNotEchoed` a line read is answered by `\n` first (T14); every
+  written line fits the width (T16); next and prev only where
+  `Content.Count > 1` (T9).
+
+| Row | Test | Plant |
+| :--- | :--- | :--- |
+| T1 (amended) | `TestTyped/stacked_grid` | PT1e, PT1f |
+| T2 (amended) | `TestTyped/number` | PT2d |
+| T9 (amended) | `TestTyped/navigation_words` | PT9c, PT9e |
+| A8 (amended) | `TestCardCatalog` | PA8a, PA8b, PA8c, PA8d, PA8e |
+| T13 | `TestTyped/ask` | PT13, PT13b, PT13c |
+| T14 | `TestTyped/no_echo` | PT14, PT14b |
+| T15 | `TestTyped/screen` | PT15 |
+| T16 | `TestTyped/fits` | PT16, PT16b, PT16c |
+| T17 | `TestTyped/start_after_cancel` | PT17 |
+
+* **Rule 4, as ruled:** `TestTyped/screen` writes `Typed`'s output to an
+  `inlinetest.Screen`, `Cooked` as written and raw with `\r\n` line ends.
+  P6's guide says a `Typed`'s host writes the bytes where a terminal's
+  output processing ends the line, or its own `\r\n`.
+
+## Amendment A5, 2026-12-10: the MADR's A5 (P5, third pass)
+
+The owner's rulings on the two questions the MADR's A4 left open, quoted by
+option label: "Send it, as the Card does (Recommended)" and "Leave the empty
+word out (Recommended)". The MADR's A5 decides them as rows T18 and T19 and
+amends T4 and T9 (147 rows, 0 open). They change P5 as follows; the other
+phases are unchanged.
+
+### P5 pass 3: a deviation, approved by the owner's rulings (2026-12-10)
+
+Rule 9 makes a third build pass on one phase a deviation. The owner approved
+it through the two rulings above, and it builds exactly those two and nothing
+else. The files are P5's own and the six A4 approved; no further file is
+touched.
+
+### P5, A5 amended
+
+* **Names added:** none (no exported name changes; `CardDetails` is D6's).
+* **Files:** `card/typed.go`, `card/typed_test.go`, and, as comments only,
+  `card/event.go`, `card/doc.go` and `card/messages.go`; `docs/guides/defaults.md`
+  with the code.
+* **Behaviour:** `Typed` sends `CardDetails{Shown: true}` before the write of
+  the details when `?` is answered with them, and none when the card has none
+  or a field is open (T18); a word the catalogue maps to the empty string is
+  left out of the prompt and does not act (T19).
+
+| Row | Test | Plant |
+| :--- | :--- | :--- |
+| T4 (amended) | `TestTyped/details`, `TestTyped/details_event` | PT4, PT18, PT18b, PT18c, PT18d |
+| T9 (amended) | `TestTyped/navigation_words`, `TestTyped/empty_word` | PT9c, PT9e, PT19, PT19b |
+| T18 | `TestTyped/details_event` | PT18, PT18b, PT18c, PT18d |
+| T19 | `TestTyped/empty_word` | PT19, PT19b |
+
+## Amendment A6, 2026-12-10: the MADR's A6 (P5, fourth pass)
+
+The owner's rulings on the delta review of P5's passes 2 and 3, quoted by
+option label: "Line break if a prompt is open (Recommended)" ("Typed
+remembers that its last write left a prompt open (cleared when a line is
+read) and writes '\n' first when Ask or a redraw follows.") and "Pass 4, then
+confirm (Recommended)" ("A fresh builder fixes the Ask case and all three
+Minors (spaces count as empty, within your ruling), names go-shared's
+plant.py in PLAN rule 2 (the runner used since P1), then a short delta
+confirmation."). The MADR's A6 decides them: T13, T15, T16 and T19 are
+amended, no row is added (147 rows, 0 open). They change P5 as follows; the
+other phases are unchanged.
+
+### P5 pass 4: past the pass budget, a failure of the record, approved by the owner
+
+Rule 9 makes a third build pass on one phase a deviation; this is the fourth,
+and the budget is spent: a failure of this record, which the owner has been
+told. The owner approved the pass through "Pass 4, then confirm
+(Recommended)", quoted above. It builds exactly the MADR's A6 and nothing
+else. The files are P5's own and the six A4 approved; no further file is
+touched.
+
+### Rule 2, amended: the plant runner
+
+Rule 2's "(`python3 -m tools.verify mutate`)" is replaced by go-shared's
+`scripts/plant.py` (at `e4deec5`), the runner used since P1 (the execution
+record's P1, P2 and later entries quote its output). `tools.verify mutate`
+is a different and looser runner: it counts any non-zero `go test` exit,
+a compile error included, as a kill, and imports nothing from go-shared;
+`plant.py` clones the tree shared into a scratch directory, requires a green
+baseline, and calls a plant caught only when one of the row's own tests fails
+and every failure is the row's or its own tests'. A plant is run by
+`plant.py` on a scratch clone, the working tree never dirtied, and the first
+failure line is quoted. Where a plant's own-test list is widened to the tests
+its mutant also breaks, the execution record says so.
+
+### P5, A6 amended
+
+* **Names added:** none (no exported name changes).
+* **Files:** `card/typed.go`, `card/typed_test.go`, and, as comments only,
+  `card/options.go`; `docs/guides/defaults.md` with the code. No golden
+  changes.
+* **Behaviour:** `Typed` writes `\n` first when `Ask` follows a write that
+  left a prompt open and no line has been read since (T13); the screen test
+  draws it (T15); a catalogue word of only spaces counts as empty (T19); the
+  space a prompt ends in is written only where the last row has a cell left
+  (T16).
+
+| Row | Test | Plant |
+| :--- | :--- | :--- |
+| T13 (amended) | `TestTyped/ask` | PT13, PT13b, PT13c, PT13d, PT13e |
+| T15 (amended) | `TestTyped/screen` | PT15, PT15b |
+| T16 (amended) | `TestTyped/fits` | PT16, PT16b, PT16c, PT16d |
+| T19 (amended) | `TestTyped/empty_word` | PT19, PT19b, PT19c |
 
 ## Follow-ups
 
@@ -1149,3 +1289,405 @@ checks (see Gates).
   queue behind other builders (the first agent's); the second agent re-ran
   it: exit 0 (card 23 s), and the record checks again after this edit,
   exit 0. `code-reviewer`: for the coordinator.
+
+### 2026-12-09, P5 (the typed form and the dots), pass 1
+
+* **Re-ground:** HEAD `0d7e256`, tree clean; `card` as P4 left it. 0030's
+  conformance tests are still not built, so E3 is held as before.
+* **Built** (`card/`): `typed.go` (`Typed`, `NewTyped`, `Start`,
+  `HandleLine`, `Cancel`, `NextEvent`) on a `Card`'s cleaned model, glyphs
+  and catalogue, with a last option that stops the rules keeping SGR or
+  links; `dots.go` (`Dots`, its glyph set filled by tier as `WithGlyphs`
+  fills it). `Typed` writes the title, subject, body, numbered choices (a
+  grid as its stacked list, numbers by position), note and extras, then the
+  prompt, as one `CardWrite`; a pick writes nothing and gives `CardDone`.
+* **Outside the PLAN's P5 file list, in the same phase, for the
+  coordinator to approve as a dated deviation (as P3's and P4's were):**
+  `card/messages.go` gains six IDs and English defaults (`MsgTypedPrompt`
+  "answer (%s): ", `MsgTypedNotAnswer`, `MsgTypedNoDetails`, `MsgTypedNext`
+  "next", `MsgTypedPrevious` "prev", `MsgTypedSkip` "skip"), because D8 and
+  A1.7 put these words in the catalogue; `card/card_test.go`'s
+  `TestCardCatalog` table gains the six (it checks the table holds every
+  word); `card/doc.go` and `card/content.go` comments (`Typed`, `Dots`;
+  `ErrContent` now names `NewTyped`).
+* **Readings the record does not spell out, taken here, for the
+  coordinator to confirm or amend:**
+  1. Next and previous are words only where `Content.Count > 1`, as the
+     card's Tab; on a lone card they are "not an answer", and the prompt
+     does not name them. Skip is always a word. A word's catalogue text
+     replaces the default; an empty one never matches.
+  2. `?` is named in the prompt only when the card has details; `?` with
+     none writes "no details". The details are written whole, not bounded by
+     `WithDetailRows`, and indented two spaces.
+  3. A pick writes no echo: the person's own typed line is the record, so
+     `WithoutEcho` and the card's other screen options (frame, paint,
+     header, region, keymap, digits, arm delay, subject and detail rows) are
+     ignored.
+  4. A required field's empty line (also one that cleans to nothing) asks
+     the field's prompt again, with no "not an answer"; an optional one
+     skips with `Text` empty.
+  5. The 32-byte bound on a choice line is measured after trimming spaces,
+     tabs, CR and LF at both ends (so "1\r\n" picks); a line over it is "not
+     an answer". A field line is cleaned (`cleanText`, never keeping colour),
+     bounded by `internal/lineinput` at `WithTextLimit` by whole clusters,
+     then trimmed.
+  6. Navigation words write nothing and leave the card live; no prompt is
+     written again.
+  7. The prompt is wrapped one cell short of the width, so the first typed
+     character does not overrun; its numbers are runs joined, "1-4", "1-12",
+     separated from the words by ", ".
+  8. `Dots`: the current prompt is `Running` whether or not it is answered;
+     a `current` outside `answered` marks none; no prompts gives "".
+* **Rows to tests** (`card/typed_test.go`): T1 `TestTyped/list` (goldens
+  `typed_list_decision` and `typed_list_permission`, 12 files each at 24, 60
+  and 100 cells, read in full; every row `tuitest.Fits`, a width sweep 10 to
+  40, no ESC, no `★` in ASCII); T2 `…/number`, `…/field_line`,
+  `…/content_error`; T3 `…/invalid`, `…/empty_never_default`; T4
+  `…/details`; T5 `…/field_empty`; T6 `…/eof`; T7 `…/more_than_nine`; T8
+  `…/long_line`; T9 `…/navigation_words`; T10 `…/trim_and_zeros`; T11
+  `…/field_cleaned`; T12 `…/words_in_field_are_text`; A7
+  `…/screen_reader` (widths 24, 60 and 100, both glyph sets, a colour paint
+  and rules that keep SGR); B1 `TestDots` (13 cases). `Typed` writes plain
+  text with `\n`, so its output is tested as text, not on
+  `inlinetest.Screen`; it draws no region.
+* **Red:** `p5-red.txt` in the scratch area (stub `NewTyped` and `Dots` that
+  do nothing): all 16 `TestTyped` subtests and 11 of 13 `TestDots` cases fail
+  on their assertions, e.g. `T1: color.utf8.24: the prompt does not end the
+  text, with no line break: ""`; the two `TestDots` cases that pass on a stub
+  (`none`, `empty`) expect "" and are held by the plants of the others.
+* **Plants** (go-shared `plant.py` at `e4deec5`, through `run-heavy`): "plants:
+  34 run, 34 caught, 0 not caught" (`p5-plants-final.out`). First failure
+  lines: PT0 `NewTyped with no choices returned &{…} and card: invalid content;
+  want nil and ErrContent`; PT1 (an SGR written) `typed_test.go:130: tuitest:
+  line 1 is 34 cells wide, over 24: "\x1b[1mDecision · 1 of 4 · minion ·
+  tests\x1b[0m"`; PA7 (a border glyph written) `typed_test.go:124: tuitest:
+  typed_list_decision color.utf8.24: line 1 differs`; PA7b (rules that keep SGR reach `Typed`)
+  `A7: unicode 24: an escape byte in …`; PT2 (a field skipped) `T2: the
+  required field's prompt is ""`; PT2b `T2: a second Start wrote …`; PT3 (an
+  empty line picks the default) `T3: "" wrote "", want "not an answer…"`; PT3b
+  (a number out of range picks the first) `T7: 13 wrote ""`; PT4 (`?` not an
+  answer) `T4: no "  first detail\n"`; PT4b `T4: ? with no details wrote …`;
+  PT5 `T5: an empty line for a required field wrote ""`; PT6 (Cancel gives the
+  default) `answered &{ID:md …}; want {Canceled:true}`; PT7 (numbers over 9
+  refused) in `more_than_nine` and `trim_and_zeros`; PT8 `T8: the default
+  limit kept 5000 bytes, want 2048`; PT8b `T8: a choice line of 33 bytes
+  wrote ""`; PT9 `T9: "Skip\r" wrote "not an answer…"`; PT9b `T9: " PREV "
+  wrote …`; PT9c `T9: "next" on a lone card wrote ""`; PT9d `T9: the
+  catalogue's words gave []`; PT10 (CR not trimmed) `typed_test.go:389: T9:
+  "Skip\r" wrote "not an answer\n…"`; PT10b (leading zeros refused)
+  `typed_test.go:355: answered <nil> (0 done); want {ID:json …} once`; PT10c
+  (`+1` accepted) `typed_test.go:449: T10: "+1" wrote "", want not an
+  answer`; PT11 (the field's text not cleaned) `typed_test.go:299: T5: text
+  that cleans to nothing wrote ""`; PT2c (not trimmed
+  after cleaning) `answered &{ID:other Text:x …}`; PT12 `answered <nil> (0
+  done); want {ID:other Text:skip …}`; PT1b, PT1c, PT1d (the grid not
+  stacked, the recommended mark missing, the prompt not held a cell short)
+  in `TestTyped/list` and its width sweep; PB1 to PB1e (`Dots` without the
+  current, with answered first, an out-of-range current clamped, no space,
+  no fill) `B1: Dots([true true false false], 2) = "✓ ✓ ○ ○", want …`. Plant
+  defects of the first runs, not of tests: PT2 left `i` unused (a compile
+  error); the plants' own-test lists named too few tests for mutants that
+  break several (a plant that makes `Typed` skip a field fails every test
+  that opens one); and PT2c and PT11 showed that no test told them apart
+  until `field_cleaned` and `field_empty` gained a case under
+  `WithRules(safetext.Line())`, whose rules drop a sequence with no mark.
+  No mutant was set aside as equivalent.
+* **Fixes inside the pass:** `unparam` on `wrap`'s `lead` (it always
+  received ""), by `Typed` laying out through its own helper; the test
+  source's invisible characters are Go escapes (`esc_fix.py` in the scratch
+  area); a French test word that `misspell` flagged.
+* **Docs:** a doc comment on every exported name added; `card/doc.go`;
+  `docs/guides/defaults.md` `## card` (three rows added: what the typed form
+  writes, the 32-byte choice line as a floor, the dots; the text-limit row
+  names the typed form); `docs/architecture.md`'s `card` row (the typed form
+  and the dots built). The guide, `README.md` and `CHANGELOG.md` (absent) are
+  P6's.
+* **Gates:** `make pre-add-check FILES="…"` over the seven Go files exit 0;
+  `make apicheck` exit 0, "against v2.12.1, 0 incompatible change(s)";
+  `env GOMAXPROCS=2 go test -race -count=50 ./card/ ./internal/textwrap/
+  ./glyph/` exit 0 on the session host (macOS) through `run-heavy` (card
+  24 s) and exit 0 on the Linux host through `run-on-host --need linux
+  --race`; `go test -count=1 ./card/ ./glyph/ ./ask/... ./internal/textwrap/`
+  exit 0 on the Windows host through `run-on-host --need windows`; `make
+  check-records markdownlint docs-check disclosure-check` exit 0.
+  `code-reviewer`: for the coordinator.
+
+### 2026-12-10, P5 (the typed form and the dots), pass 2 (the review's rulings)
+
+The review of pass 1 found five things to rule, and the owner ruled them on
+2026-12-10 (quoted by option label in the MADR's A4: "Approve as dated
+deviation (Recommended)", "A separate Ask method", "An option for no echo
+(Recommended)", "Ratify the narrowing (Recommended)", "Also test on the
+Screen"). Records first: the MADR's A4 (rows T13 to T17, and T1, T2, T9 and
+A8 amended: 145 rows, 0 open) and this PLAN's Amendment A4, with the dated
+deviation for the files outside P5's list. Pass 1's four quoted failure
+lines (PT1, PA7, PT10 and PT11, with PT10b and PT10c split out) are corrected
+above to the first line the log shows.
+
+* **Built:** `Typed.Ask(width int)` (T13) and `WithInputNotEchoed()` (T14),
+  both checked with `python3 -m tools.verify names` ("names: 2 planned
+  name(s), clean"; the control, `card.Response`, reports a clash with `ask`).
+  Every line `Typed` writes is laid out by `flow` (T16): "not an answer" and
+  "no details" through a new `lines` helper, and the prompt's trailing space
+  is not written at a width of 1. `Start` and `Ask` share `render`, which
+  also closes an open field. `HandleLine` inserts a `\n` write first under
+  `WithInputNotEchoed`. The method `ask` became `askRows`, for revive's
+  confusing-naming against `Ask`. Comments: `Option` (`options.go`),
+  `CardSkip` (`event.go`), `Typed`, `ErrContent` and `card/doc.go` (M1).
+* **Red** (`p5b-red.txt` in the scratch area; stubs for `Ask` and the option,
+  the fixes not yet made): three subtests fail on their assertions, `ask`
+  (`T13: Ask wrote "", want what Start wrote, …`), `no_echo` (`T14: a pick
+  first gave {Kind:done …}, want a write of the line break`) and `fits`
+  (`tuitest: line 1 is 13 cells wide, over 1: "not an answer"`, and the
+  review's probes: 10 over 8, 50 over 40, `": "` over 1). `stacked_grid`,
+  `screen`, `start_after_cancel`, the extra case of `number` and the `Typed`
+  case of `TestCardCatalog` pass on the code as it was: they hold behaviour
+  already built, and are held by their plants, which fail them.
+* **The review's findings:** I1 fixed (T16, `TestTyped/fits`, widths 1 to 40,
+  three contents, two catalogues; PT16, PT16b, PT16c). I2 fixed (A8,
+  `TestCardCatalog` drives `Typed` under the French table, with details,
+  without, the optional prompt, the three words, and none of the English
+  defaults; PA8a to PA8f). I3 fixed (T2, `TestTyped/number` picks 9 and 1 on
+  `permission()`; PT2d). I4 and I5 are the rulings above (T13, T14). M1 fixed.
+  M2 fixed (T1, `TestTyped/stacked_grid`, both tiers; PT1e, PT1f). M3 fixed
+  (T17, `TestTyped/start_after_cancel`; PT17). M4 is **not built**: the
+  record does not decide what the prompt shows for an empty catalogue word,
+  and it is a question to the owner. M5 is a follow-up (the MADR's A4), and
+  `layout.go` is untouched.
+* **Rule 4 (T15):** `TestTyped/screen` writes the output to an
+  `inlinetest.Screen` at 24, 60 and 100 cells, `Cooked` as written and raw
+  with `\r\n`, for a content with details and for the grid: the screen's text
+  is the rows written, none wrapped or lost, and the cursor is one cell after
+  the prompt. PT15 (two spaces after the prompt) fails it (`typed_test.go:616:
+  T15: cooked 24: the cursor is at row 10, column 14; want 10, 13 after "prev,
+  skip):"`) and `TestCardCatalog`.
+* **Goldens:** the 24 `typed_list_*` files are unchanged by the fixes (no
+  golden differs); all 24 read in full for this pass. Nothing is wrong in
+  them. Three observations, none a defect of `Typed`: the ASCII goldens carry
+  the fixture's own non-ASCII host text (the `From` text's `·`, the note's
+  curly quotes, "Other…"), which is the host's; at 24 cells the title wraps
+  after a trailing `·` (`Decision · 1 of 4 ·` then `minion · tests`), the
+  join glyph left at a row end; the colour and no-colour goldens are
+  byte-identical, as A1 and A7 say.
+* **`CardDetails` on `?` (asked of the record, not built):** K7 (MADR) says a
+  `Card` "toggles the details and emits `CardDetails`"; D6's event list names
+  it for the card; D8, which decides `Typed`, says only "`?` writes the
+  details", and T4 says "the details written, or 'no details'; asked again".
+  The record is silent on whether `Typed` emits `CardDetails`, and pass 1
+  emits none. The question is the owner's.
+* **Plants:** the whole set again through `run-heavy`: "plants: 54 run, 54
+  caught, 0 not caught" (`p5b-plants-final.out`): pass 1's 34 (PT2b
+  re-anchored on the new `Start`, PT2 on `askRows`) and 20 new. New, with
+  their first failure lines: PT1e `typed_test.go:680: T1: unicode: no "2
+  Allow · session cached (★ recommended)\n"`; PT1f the same; PT2d
+  `typed_test.go:219: answered <nil> (0 done); want {ID:all …} once`; PT9e
+  `typed_test.go:357: T7: no "answer (1-12, skip): "`; PA8a
+  `card_test.go:840: A8: Typed's not an answer: "not an answer\nchoix …"`;
+  PA8b, PA8d and PA8f `card_test.go:837: A8: Typed's prompt is not the
+  catalogue's`; PA8c `card_test.go:845: A8: Typed's no details: "no
+  details\n…"`; PA8e `card_test.go:857: A8: Typed's optional prompt: "why?
+  (enter to skip): "`; PT13 `typed_test.go:699: T13: Ask wrote "", want what
+  Start wrote`; PT13b `typed_test.go:711: answered &{ID:other Text:2 …}; want
+  {ID:md …} once`; PT13c `typed_test.go:721: T13: Ask once answered wrote …`;
+  PT14 `typed_test.go:764: T14: the transcript with no echo is …`; PT14b
+  `card_test.go:840: A8: Typed's not an answer: "\npas un choix\n…"`; PT15 as
+  above; PT16 `typed_test.go:656: tuitest: line 1 is 13 cells wide, over 1:
+  "not an answer"`; PT16b `… line 1 is 10 cells wide, over 1: "no
+  details"`; PT16c `typed_test.go:654: tuitest: line 147 is 2 cells wide,
+  over 1: ": "`; PT17 `typed_test.go:818: T17: Start after Cancel gave write`.
+  Plant defects of this run, not of tests: 20 of the 54 first reported "a
+  failure is not the row's", since the new tests also fail pass 1's mutants
+  (every mutant that changes the prompt or a field fails `no_echo`, `ask`,
+  `fits` or `TestCardCatalog` too): each own-test list was widened to the
+  tests its mutant breaks (`p5b_fix_plants.py` in the scratch area, then the
+  whole set once), and PT2b's anchor moved with `Start`. PT15 was also run
+  alone with `TestTyped/screen` as its only own test, and the screen test
+  fails it by itself (the line above).
+* **Docs, as rows:** `docs/guides/defaults.md`: a row for whether the typed
+  form's input is echoed, its control `card.WithInputNotEchoed`
+  (`TestDefaultsInventory`); `docs/architecture.md`: the `card` row names
+  `Ask` and `WithInputNotEchoed`; `card/doc.go`: the `Typed` paragraph names
+  `Ask`; doc comments on `Ask`, `WithInputNotEchoed`, `lines`, `render` and
+  `handle`; the `Typed` type comment says who echoes and what `\n` means; the
+  stale comments of `options.go` and `event.go` (M1); the MADR's A4 and this
+  PLAN's Amendment A4. The guide, `README.md` and `CHANGELOG.md` (absent) are
+  P6's, and P6's guide says a `Typed`'s host writes `\n` where a terminal's
+  output processing ends the line, or its own `\r\n`.
+* **Gates:** see the hand-back's table: `make pre-add-check FILES="…"` over
+  the nine Go files exit 0; `make apicheck` exit 0 ("against v2.12.1, 0
+  incompatible change(s)"); the race run on the Linux host through
+  `run-on-host --need linux --race` and on the macOS host through
+  `run-heavy`; the Windows run through `run-on-host --need windows`; `make
+  check-records markdownlint docs-check disclosure-check`. `code-reviewer`:
+  for the coordinator.
+
+### 2026-12-10, P5 (the typed form and the dots), pass 3: a deviation, approved by the owner's rulings
+
+A third build pass is a deviation (rule 9). The owner approved it on
+2026-12-10 through two rulings on the questions pass 2 left open, quoted by
+option label in the MADR's A5: "Send it, as the Card does (Recommended)" and
+"Leave the empty word out (Recommended)". Records first: the MADR's A5 (rows
+T18 and T19, T4 and T9 amended: 147 rows, 0 open) and this PLAN's Amendment
+A5, with the dated deviation. The pass builds those two and nothing else; no
+file outside P5's list and the six A4 approved was touched, and no
+`docs/README.md` row changes (no new record).
+
+* **Built (`card/typed.go`):** `details()` appends a `CardDetails` event with
+  `Shown` true before the details' `CardWrite` when the card has details, and
+  none when it has none: the order and fields a `Card` gives for `?`
+  (`engine.go`, `command`: the event, then `draw`), and, under
+  `WithInputNotEchoed`, after the `\n` write A4.3 puts first. `promptText`
+  collects next, prev and skip by ID and drops any word the catalogue maps to
+  the empty string; `word` already refused one (a line is never empty there),
+  and the English default is not substituted. A word of spaces is not treated
+  as empty (it cannot be typed: lines are trimmed).
+* **Not a question:** the record's K7 decides the cases that looked open.
+  With no details a `Card` sends nothing, so `Typed` sends nothing and writes
+  "no details"; `Shown` is true on every `?` because a `Typed` cannot hide the
+  details; in an open field `?` is text (D7). Nothing the rulings and the
+  record leave undecided came up.
+* **Red** (`p5c-red.txt`, the code as pass 2 left it): `details_event` fails
+  on its assertion (`typed_test.go:892: T18: ? 1 gave [{Kind:write Data:  first
+  detail …}], want kinds [details write]`), and `empty_word` on its
+  assertions (`typed_test.go:956: T19: skip: the prompt is not "answer (1-4,
+  next, prev): ": "… answer (1-4, next, prev, ): "`, and the same for next,
+  prev, all three, a lone card and a card with details: a prompt of `, ,` and
+  `, )`). Green after the change: `go test -count=1 ./card/` exit 0.
+* **Plants** (`p5c-plants-final.out`, through `run-heavy`, the host
+  `plant.py` of go-shared on a scratch clone): "plants: 60 run, 60 caught, 0
+  not caught": pass 2's 54 (PT9e, PA8d and PA8f re-anchored on the new
+  `promptText`) and 6 new, with their first failure lines: PT18 (no event
+  sent) `typed_test.go:892: T18: ? 1 gave [{Kind:write Data:  first detail …`;
+  PT18b (an event with no details) `typed_test.go:913: T18: ? with no details
+  gave [{Kind:details …} {Kind:write Data:no details …`; PT18c (`Shown`
+  false) `typed_test.go:895: T18: the event is {Kind:details … Shown:false},
+  want a Card's {Kind:details … Shown:true}`; PT18d (the event after the
+  write, by a deferred append) `typed_test.go:892: T18: ? 1 gave
+  [{Kind:write Data:  first detail …`; PT19 (the empty word named)
+  `typed_test.go:956: T19: skip: the prompt is not "answer (1-4, next, prev):
+  ": "… answer (1-4, next, prev, ): "`; PT19b (the English default acts)
+  `typed_test.go:960: T19: skip: "skip" wrote "", want it not an answer under
+  "answer (1-4, next, prev): "`. The first whole run caught 50 of 60: ten of
+  pass 2's plants (PT2, PT4, PT4b, PT9, PT9d, PT9e, PT13, PT14, PT14b, PT15)
+  also fail the new tests, which `plant.py` reports as "a failure is not the
+  row's"; each own-test list was widened to the tests the mutant breaks
+  (`p5c_fix_plants.py` in the scratch area, then the whole set once), as in
+  pass 2.
+* **Goldens:** none changed (`typed_list_*`, 24 files, untouched: no list
+  golden shows a `?` or an empty word).
+* **Docs, as rows:** `card/typed.go`: the `Typed` type comment, `details`,
+  `word` and `promptText` say the event and the empty word; `card/event.go`:
+  `CardDetails` says a `Typed` sends it, `Shown` true, before the write, and
+  none with no details; `card/doc.go`: the `Typed` paragraph says it sends a
+  `Card`'s events for the same input; `card/messages.go`: `MsgTypedNext`
+  says an empty word for it, prev or skip is left out and not replaced;
+  `docs/guides/defaults.md`: the typed form's row names the `CardDetails`
+  event and the empty word; `docs/architecture.md` is not made false (its
+  `card` row names no event behaviour), unchanged; the MADR's A5 and this
+  PLAN's Amendment A5.
+* **Gates:** `make pre-add-check FILES="…"` over the nine Go files (the
+  session host) exit 0; `make apicheck` exit 0 ("against v2.12.1, 0
+  incompatible change(s)"); `env GOMAXPROCS=2 go test -race -count=50
+  ./card/ ./internal/textwrap/ ./glyph/` exit 0 on the Linux host through
+  `run-on-host --need linux --race` and exit 0 on the macOS host through
+  `run-heavy`; `go test -count=1 ./card/ ./glyph/ ./ask/...
+  ./internal/textwrap/` exit 0 on the Windows host through `run-on-host
+  --need windows`; `make markdownlint check-records docs-check
+  disclosure-check` exit 0 (0 markdownlint issues; "71 record(s), 89 Markdown
+  file(s), 0 error(s)"; `TestDefaultsInventory` ok; "0 finding(s)"); and
+  `python3 -m tools.verify scan` exit 0 ("scan: clean (5 pattern(s))").
+  `code-reviewer`: for the coordinator.
+
+### 2026-12-10, P5 (the typed form and the dots), pass 4: past the pass budget, a failure of the record, approved by the owner
+
+P5 has gone past rule 9's three passes: a failure of this record, which the
+owner has been told, and the owner approved this pass on 2026-12-10 through
+two rulings, quoted by option label in the MADR's A6: "Line break if a prompt
+is open (Recommended)" ("Typed remembers that its last write left a prompt
+open (cleared when a line is read) and writes '\n' first when Ask or a redraw
+follows.") and "Pass 4, then confirm (Recommended)" ("A fresh builder fixes
+the Ask case and all three Minors (spaces count as empty, within your ruling),
+names go-shared's plant.py in PLAN rule 2 (the runner used since P1), then a
+short delta confirmation."). Records first: the MADR's A6 (T13, T15, T16 and
+T19 amended, A5.2 amended: 147 rows, 0 open) and this PLAN's Amendment A6 with
+the dated deviation, and rule 2 now names `scripts/plant.py` of go-shared (at
+`e4deec5`), which the delta review found is not `tools.verify mutate`. The
+pass builds those and nothing else; no file outside P5's list and the six A4
+approved was touched, and no `docs/README.md` row changes (no new record).
+
+* **Built (`card/typed.go`):** a `Typed` field `asking`, set by every `write`
+  (each ends in a prompt, and the cursor stays on its row), cleared by
+  `HandleLine` before it reads the line; `render` writes `\n` first when it is
+  set, so `Ask` after the field's prompt, or after `Start`, begins the card on
+  a row of its own, and `Ask` after a line read writes none, echoed or under
+  `WithInputNotEchoed` (T13). `unset(w)` (empty after `strings.TrimSpace`)
+  replaces `w != ""` in `word` and `promptText`: a catalogue word of only
+  spaces is left out of the prompt and never acts, nor its English default
+  (N2, T19). `askRows` writes the space the prompt ended in only where the last
+  row's width is less than the width (a width of 0 or less wraps nothing), so
+  a wide glyph that fills the row takes no space, and the width 1 case is the
+  same rule (N4, T16). `card/options.go`: the `Option` comment now says the
+  comment on `Typed` names the options it acts on (N3), the smaller true change.
+* **Red** (`p5d-red.txt`, the code as pass 3 left it, the tests changed
+  first): `ask` fails on its assertions (`typed_test.go:754: T13: Ask after
+  Start wrote "Decision · 1 of 4 …", want a line break and what Start wrote`,
+  and :757, :763, :772, :790 for the width 40, the open field, not an answer
+  and the not-echoed field); `screen` (`typed_test.go:664: T15: cooked 24
+  after Ask: the screen shows …` and the cursor at row 22, want 21, at 24
+  cells, raw and cooked, both contents); `fits`
+  (`typed_test.go:704: tuitest: line 93 is 3 cells wide, over 2: "： "`, and
+  line 16 is 42 cells wide, over 40: "Other…: Decision …" for `Ask`); and
+  `empty_word` (`typed_test.go:1037: T19: spaces: "next" wrote "not an
+  answer\nanswer (1-4, , prev, ): ", want it not an answer under "answer
+  (1-4, prev): "`, and the tab and all-spaces cases). Green after the change:
+  `go test -count=1 ./card/` exit 0 (`p5d-green2.txt`).
+* **Plants** (`p5d-plants2.out`, through `run-heavy`, go-shared's `plant.py`
+  on a scratch clone, whole set once): "plants: 65 run, 65 caught, 0 not
+  caught": pass 3's 60 and 5 new. Seven of the 60 were re-anchored on the new
+  code (PT9d, PT15, PT16c, PT19, PT19b, PA8d and PA8f: `unset`, `room`), and
+  the first whole run caught 62 of 65 for three reasons in the plants, not the
+  code: PT1d's wanted text "cells wide" is gone (the mutant, `iw--` removed,
+  no longer overflows by a space, since the space is not written where no cell
+  is left; the goldens catch it, `typed_test.go:143: tuitest:
+  typed_list_decision color.utf8.24: line 10 differs`, so its want is
+  "differs"); PT2's list gains `TestTyped/screen`, whose new field-offer
+  assertion also fails on that mutant; PT16c's mutant, with `room` unused,
+  did not compile, and is now `&& (room || true)`. First failure lines of the
+  new ones: PT13d (no break) `typed_test.go:754: T13: Ask after Start wrote
+  "Decision · 1 of 4 …", want a line break and what Start wrote`; PT13e (the
+  memory not cleared by a line) `typed_test.go:779: T13: Ask after next
+  wrote "\nDecision · 1 of 4 …", want "Decision · 1 of 4 …`; PT15b (`\r` for
+  `\n`) caught first on `typed_test.go:754` (own list widened to the ask, screen and
+  fits tests, as the mutant breaks all three); run alone on the screen test in
+  the kept clone it fails `typed_test.go:664: T15: cooked 24 after Ask: the
+  screen shows …`; PT16d (the old width-1 rule) `typed_test.go:704: tuitest:
+  line 93 is 3 cells wide, over 2: "： "`; PT19c (spaces not empty)
+  `typed_test.go:1033: T19: spaces: the prompt is not "answer (1-4, prev): ":
+  "… answer (1-4, , prev, ): "`; PT16c now `typed_test.go:690: tuitest: line
+  147 is 2 cells wide, over 1: ": "`. Widened own-test lists as in passes 2
+  and 3 let a plant be caught by a neighbour test; PT15b's own screen test was
+  run alone for that reason.
+* **Goldens:** none changed (`typed_list_*`, 24 files, untouched).
+* **Docs, as rows:** `card/typed.go`: the `Typed` type comment, `Ask`,
+  `askRows`, `word`, `unset`, `promptText` and `write` say the open prompt, the
+  line break and the empty word; `card/options.go`: the `Option` comment (N3);
+  `docs/guides/defaults.md`: the typed form's row lists `WithoutEcho` among
+  the screen options it ignores; `card/doc.go` and `docs/architecture.md` are
+  not made false, unchanged; the MADR's A6 and this PLAN's Amendment A6 and
+  rule 2.
+* **Gates:** `make pre-add-check FILES="…"` over the nine Go files (the
+  session host) exit 0 (`p5d-preadd.txt`); `make apicheck` exit 0 ("against
+  v2.12.1, 0 incompatible change(s)", `p5d-apicheck.txt`); `env GOMAXPROCS=2 go
+  test -race -count=50 ./card/ ./internal/textwrap/ ./glyph/` exit 0 on the
+  Linux host through `run-on-host --need linux --race` (`p5d-race-linux.txt`)
+  and exit 0 on the macOS host through `run-heavy` (`p5d-race-mac.txt`);
+  `go test -count=1 ./card/ ./glyph/ ./ask/... ./internal/textwrap/` exit 0 on
+  the Windows host through `run-on-host --need windows` (`p5d-windows.txt`);
+  `make markdownlint check-records docs-check disclosure-check` exit 0 (0
+  markdownlint issues; "71 record(s), 89 Markdown file(s), 0 error(s)";
+  `TestDefaultsInventory` ok; "0 finding(s)", `p5d-docs-gates2.txt`, run after
+  the last record edit); and `python3 -m tools.verify scan` exit 0 ("scan:
+  clean (5 pattern(s))"). `code-reviewer`, the short delta confirmation
+  (2026-12-10): APPROVE, no blocking answer. Its three wording follow-ups
+  (PT15b's row text, T15's fixtures in A6.1, and this log's name) were fixed in
+  the records before the commit.

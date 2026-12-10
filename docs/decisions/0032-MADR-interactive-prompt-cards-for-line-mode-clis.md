@@ -462,7 +462,7 @@ amends H1, H2, K16, K17, L11, A4, A9, K20 and T9 and adds 7 rows: 127
 rows, 0 open. Where they differ, A2 holds.)* *(2026-12-08:
 [A3](#a3-2026-12-08-the-p3-builds-review) decides the P3 review's rulings,
 amends L9, V19, V20, V15, S4 and S11's outcomes, A1.1 and A1.3, and adds S1
-to S13: 140 rows, 0 open. Where they differ, A3 holds.)*
+to S13: 140 rows, 0 open. Where they differ, A3 holds.)* *(2026-12-10: [A4](#a4-2026-12-10-the-p5-review) decides the P5 review's rulings, amends A1.7, T1, T2, T9 and A8, and adds T13 to T17: 145 rows, 0 open. Where they differ, A4 holds.)* *(2026-12-10: [A5](#a5-2026-12-10-the-two-questions-a4-put-to-the-owner) rules A4's two questions, amends T4 and T9 and adds T18 and T19: 147 rows, 0 open. Where they differ, A5 holds.)* *(2026-12-10: [A6](#a6-2026-12-10-the-delta-review-of-p5s-passes-2-and-3) rules the delta review's Ask finding, amends T13, T15, T16 and T19 and A5.2: 147 rows, 0 open. Where they differ, A6 holds.)*
 
 | Row | Condition | Status | Outcome | Test | Plant |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -1096,3 +1096,257 @@ edge glyph then (Recommended)".
 | S11 (amended) | No free break in a row of `Body` or `Details`: a real glyph at the edge | decided | the real edge glyph is drawn escaped; two lines that differ only in a real `_` where the other has a space draw differently (A3.10) | `TestCardClean/break_glyph_escaped` | PS11c: the glyph not escaped |
 
 Recount: rows 140, decided 134, out of scope 6, open 0.
+
+### A4 (2026-12-10): the P5 review
+
+The code review of P5's first pass (a pass to fix, by the coordinator) found
+five things the owner ruled on, and several that need no ruling. The owner's
+rulings of 2026-12-10, relayed by the coordinator, are quoted by option
+label below. Where D1 to D10, the state table or A1 to A3 differ from A4, A4
+holds. The record stays `accepted`.
+
+#### The rulings
+
+| Item | Finding | The owner's ruling, quoted | Amends |
+| :--- | :--- | :--- | :--- |
+| A4.1 | P5 touched `card/messages.go`, `card/card_test.go`, `card/doc.go` and `card/content.go`, which its PLAN's file list does not name; the review's fixes touch `card/options.go` and `card/event.go` | "Approve as dated deviation (Recommended)" | PLAN P5 |
+| A4.2 | `Start` called a second time does nothing, and D8 is silent: a host that returns to a `Typed` after next and prev cannot ask it again | "A separate Ask method" | D1, D8 |
+| A4.3 | Input that is not echoed leaves "not an answer" and the next prompt on the prompt's line | "An option for no echo (Recommended)" | D8 |
+| A4.4 | Next and prev are offered only when `Content.Count > 1`; A1.7 and T9 say the prompt names them without saying so | "Ratify the narrowing (Recommended)" | A1.7; T9 |
+| A4.5 | The PLAN's rule 4 tests line forms on `inlinetest.Screen`; `Typed`'s output was tested as text only | "Also test on the Screen" | PLAN rule 4 |
+
+#### What changes
+
+* **A4.1.** The six files are P5's, with the reasons the review gave and the
+  PLAN's execution record repeats: `messages.go` holds the six catalogue IDs
+  that D8 and A1.7 put in the catalogue, and no existing ID fits; the
+  `TestCardCatalog` table fails the test unless it holds every word;
+  `doc.go`, `content.go`, `options.go` and `event.go` change comments only.
+* **A4.2, `Ask(width int)` (T13).** A new method outside D1's list (its
+  names are checked: `python3 -m tools.verify names`, "names: 2 planned
+  name(s), clean", for `Ask` and the option below). `Ask` asks a live
+  `Typed` again: one that was started, is not answered and is not canceled.
+  It writes the card and the prompt as `Start` does, in one `CardWrite`, at
+  the width it is given (0 or less wraps nothing), and an open field is
+  closed first, so that the next line answers the choice. Before `Start`, and
+  once the card is done or canceled, it does nothing. `Start` stays one-shot:
+  it does nothing a second time and once the card is done.
+* **A4.3, `WithInputNotEchoed()` (T14).** An `Option`, which `NewTyped` acts
+  on and `NewCard` ignores. With it, `Typed` ends the prompt's line itself:
+  each line it reads, a pick, a navigation word and a not-an-answer alike,
+  is answered by a CardWrite of `\n` first, before any other event the line
+  brings. A line `Typed` does not read (one before `Start`, one after the
+  card is done) writes nothing, and nor does `Cancel`, which reads no line.
+  The default is as it was: the host's terminal echoes the line, and `Typed`
+  writes no line break of its own.
+* **A4.4.** A1.7's "the prompt names them" holds where the card is one of a
+  batch: `Content.Count > 1`. Where it is not, next and prev are not words,
+  the prompt does not name them, and a line holding one is not an answer.
+  Skip is a word in every card.
+* **A4.5.** `Typed`'s output is also written to an `inlinetest.Screen`, raw
+  and `Cooked`, and the screen's rows are held to the rows written. A
+  `Typed` writes `\n`, as a terminal's output processing ends a line: on a
+  screen that is `Cooked`, the bytes are written as they come; on a raw one
+  the host's line ends are `\r\n`, and the test writes them so. The cursor is
+  at the end of the prompt, on its row, and no row wraps.
+* **Without a ruling, decided as rows (the review's findings).** Every line
+  `Typed` writes is wrapped as the rest of the card is: "not an answer", "no
+  details" and the prompt fit the width they are given, at any width of 1 or
+  more; where the prompt's last row would leave no cell for the space after
+  it, at a width of 1, the space is not written (T16). A8 holds for `Typed`:
+  every word it writes is the catalogue's, so a program's catalogue replaces
+  all of them (A8 amended). An extra choice is picked by its number, as any
+  other (T2 amended). A stacked grid's cell is written by its row and column
+  words, then its label, then its recommended mark, as A1.4 decides (T1
+  amended). `Start` after `Cancel` writes nothing (T17).
+
+#### Rows amended
+
+| Row | Amended outcome | Test | Plant |
+| :--- | :--- | :--- | :--- |
+| T1 | a labelled cell of a stacked grid is written by its row and column words, then its label; a recommended one ends with the mark (A1.4) | `TestTyped/stacked_grid` | PT1e: the cell's label dropped; PT1f: the recommended mark dropped |
+| T2 | an extra choice picks by its number | `TestTyped/number` | PT2d: an extra not pickable |
+| T9 | next and prev are words, and named in the prompt, only where `Content.Count > 1`; skip always (A4.4) | `TestTyped/navigation_words` | PT9c: next on a lone card a word; PT9e: the prompt names them on a lone card |
+| A8 | `Typed`'s "not an answer", prompt, "no details", next, prev, skip and the optional field's prompt are the catalogue's, and none of the English defaults is written under a catalogue that replaces them | `TestCardCatalog` | PA8a: "not an answer" literal; PA8b: the prompt literal; PA8c: "no details" literal; PA8d: "prev" literal; PA8e: the optional prompt literal |
+
+#### Rows added
+
+| Row | Condition | Status | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| T13 | `Ask` on a started `Typed`, one with a field open, one before `Start`, and one answered or canceled | decided | writes the card and the prompt again at the width given and closes an open field; writes nothing before `Start` or once done; `Start` stays one-shot (A4.2) | `TestTyped/ask` | PT13: `Ask` writes nothing; PT13b: an open field kept open; PT13c: `Ask` writes once done |
+| T14 | `WithInputNotEchoed` and a line read, of each kind | decided | `\n` is written first for each line read: a pick writes only it; a line not read, and `Cancel`, write none; without the option none is written; with the option the whole transcript equals the echoing host's (A4.3) | `TestTyped/no_echo` | PT14: no line break written; PT14b: written without the option |
+| T15 | `Typed`'s text written to an `inlinetest.Screen`, raw and `Cooked`, at 24, 60 and 100 cells | decided | the screen's rows are the rows written, none wrapped or lost; the cursor is at the end of the prompt (A4.5) | `TestTyped/screen` | PT15: the prompt's space written twice |
+| T16 | "not an answer", "no details" and the prompt, at any width, under a catalogue with a long text | decided | every row fits the width; at a width of 1 the prompt writes no trailing space (E4) | `TestTyped/fits` | PT16: "not an answer" unwrapped; PT16b: "no details" unwrapped; PT16c: the space at width 1 |
+| T17 | `Start` after `Cancel`, and after an answer | decided | writes nothing (A4.2: `Start` is one-shot and once done) | `TestTyped/start_after_cancel` | PT17: `Start` writes once done |
+
+#### Recount
+
+Rows: 145. Decided 139: A3's 134 and the 5 added here (T13 to T17). Out of
+scope 6 (X1 to X6). Open 0. Rows amended: T1, T2, T9 and A8.
+
+#### Follow-ups and questions, not rows
+
+* `Card.picks()` (`card/layout.go`) and `runs()` (`card/typed.go`) both turn
+  numbers into runs; one can use the other. A follow-up; `layout.go` is not
+  P5's.
+* **Two cases the record does not decide, put to the owner:** (1) whether
+  `Typed` emits `CardDetails` on `?`: K7 decides it for a `Card`, and D8 says
+  only that `?` writes the details; (2) what the prompt shows when a
+  catalogue maps the word for next, prev or skip to the empty string, which
+  now leaves ", ," in it. Neither is built; both stay as P5's first pass left
+  them until ruled.
+
+### A5 (2026-12-10): the two questions A4 put to the owner
+
+A4's "Follow-ups and questions, not rows" left two cases the record did not
+decide, and P5's second pass built neither. The owner ruled on both on
+2026-12-10, quoted by option label below. This is P5's third build pass, a
+plan deviation the owner approved through these two rulings. Where D6, D8,
+K7, the state table or A1 to A4 differ from A5, A5 holds. The record stays
+`accepted`.
+
+#### The rulings
+
+| Item | Question | The owner's ruling, quoted | Amends |
+| :--- | :--- | :--- | :--- |
+| A5.1 | Whether `Typed` emits `CardDetails` on `?` | "Send it, as the Card does (Recommended)" | D6, D8, K7, T4 |
+| A5.2 | What the prompt shows when a catalogue maps the word for next, prev or skip to the empty string | "Leave the empty word out (Recommended)" | D8, A1.7, A4.4, T9 |
+
+#### What changes
+
+* **A5.1, `CardDetails` on `?` (T18).** A `?` that `Typed` answers with the
+  details sends the host a `CardDetails` event, so that a host handles both
+  forms through one event stream. Its fields and order match what a `Card`
+  does (K7, D6; `card/engine.go`, `command`: the `Card` emits the event, then
+  draws): `Kind` is `CardDetails`, `Data` and `Selection` are zero, and `Shown`
+  is true, because the details are shown now; the event comes before the
+  `CardWrite` that carries the details and the prompt. A `Typed` has no way
+  to hide the details, so `Shown` is true on every `?` it answers with them,
+  and each `?` sends one event. Under `WithInputNotEchoed` the line break the
+  card writes comes first, before any other event the line brings (A4.3),
+  so the order is a write of `\n`, `CardDetails`, then the write of the
+  details. With no details, as K7 decides for a `Card` ("with none,
+  nothing"), `?` sends no event: `Typed` writes "no details" and asks again
+  (T4). In an open field `?` is text, as D7 says, and sends none.
+* **A5.2, an empty word (T19).** A word the catalogue maps to the empty
+  string is neither offered nor named: the prompt leaves it out and never
+  shows ", ,", and a prompt whose only words are numbers reads "answer
+  (1-4): ". Typing the English default does not act in its place: the line is
+  not an answer (A8 holds, the catalogue's words are the card's words, and no
+  record says a default stands behind an empty one). The other words, and the
+  numbers, act as before. The rule applies at the choice and again after `Ask`,
+  which writes the same prompt. A word of spaces is not the empty string and
+  is not treated as one: a line is trimmed before it is read, so it can never
+  be typed, and a catalogue that maps a word to spaces gets the prompt it
+  wrote.
+
+#### Rows amended
+
+| Row | Amended outcome | Test | Plant |
+| :--- | :--- | :--- | :--- |
+| T4 | `?` writes the details, or "no details", and asks again; with details it also sends `CardDetails` with `Shown` true, before the write (A5.1) | `TestTyped/details`, `TestTyped/details_event` | PT4 as before; PT18 to PT18d |
+| T9 | next, prev and skip, as A4.4 says, are words and are named only where the catalogue's word for each is not empty (A5.2) | `TestTyped/navigation_words`, `TestTyped/empty_word` | PT9c, PT9e as before; PT19, PT19b |
+
+#### Rows added
+
+| Row | Condition | Status | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| T18 | `?` on a `Typed` with details, with none, in an open field, and under `WithInputNotEchoed` | decided | with details: one `CardDetails` (`Shown` true, no `Data`, no `Selection`) before the details' `CardWrite`, the same kinds in the same order as a `Card` gives for `?`, and again for each `?`; under `WithInputNotEchoed` a write of `\n` comes first; with none: no `CardDetails`, "no details" written; in a field: none, the `?` is text (A5.1) | `TestTyped/details_event` | PT18: no event sent; PT18b: an event sent with no details; PT18c: `Shown` false; PT18d: the event after the write |
+| T19 | a catalogue that maps next, prev and skip to the empty string, singly and all three, on a batch card and a lone card; and the English word typed | decided | the prompt names the words the catalogue keeps and no more, never ", ,"; a line holding the empty word's English default is not an answer and sends no event; the other words act; `Ask` writes the same prompt (A5.2) | `TestTyped/empty_word` | PT19: an empty word named in the prompt; PT19b: the English default acts when the catalogue's word is empty |
+
+#### Recount
+
+Rows: 147. Decided 141: A4's 139 and the 2 added here (T18, T19). Out of
+scope 6 (X1 to X6). Open 0. Rows amended: T4 and T9.
+
+#### Follow-ups, not rows
+
+* A4's two questions are closed by A5.1 and A5.2; A4's text is left as
+  written.
+* `Card.picks()` and `runs()` still both turn numbers into runs (A4's
+  follow-up, unchanged).
+
+### A6 (2026-12-10): the delta review of P5's passes 2 and 3
+
+The delta review found one Important finding (N1) and three Minor ones
+(N2 to N4). The owner ruled on N1 and on the pass on 2026-12-10, quoted by
+option label below. This is P5's fourth build pass, a plan deviation the owner
+approved. Where D8, A4.2, A4.5, A5.2, T13, T15, T16 and T19 differ from A6, A6
+holds. The record stays `accepted`.
+
+#### The rulings
+
+| Item | Finding | The owner's ruling, quoted | Amends |
+| :--- | :--- | :--- | :--- |
+| A6.1 | `Ask` writes the card from wherever the cursor is: with no line read since the last prompt, the cursor is on the prompt's row, and the card's first row begins there and wraps (N1) | "Line break if a prompt is open (Recommended)": "Typed remembers that its last write left a prompt open (cleared when a line is read) and writes '\n' first when Ask or a redraw follows." | A4.2, A4.5, T13, T15 |
+| A6.2 | The pass | "Pass 4, then confirm (Recommended)": "A fresh builder fixes the Ask case and all three Minors (spaces count as empty, within your ruling), names go-shared's plant.py in PLAN rule 2 (the runner used since P1), then a short delta confirmation." | PLAN P5 and rule 2 |
+
+#### What changes
+
+* **A6.1, an open prompt and `Ask` (T13).** A `Typed` remembers that its
+  last write left a prompt open: every write it makes ends in a prompt, and
+  the cursor stays on that row until the host reads a line. The memory is set
+  by each write and cleared when a line is read (a line before `Start` or once
+  the card is done is not read, and clears nothing). When `Ask` follows with
+  it set, the `CardWrite` starts with `\n`, so that the card begins on a row
+  of its own; when a line was read since, the host's echo (or, under
+  `WithInputNotEchoed`, the card's own break, A4.3) has already ended the row,
+  and `Ask` writes no extra break. `Start` writes no break: nothing precedes
+  it. The rest of A4.2 holds: the card and the prompt, at the width given, as
+  one `CardWrite`; an open field is closed. This amends T13's "writes the card
+  and the prompt again": it writes them after a line break when a prompt is
+  open. The card sees only its own writes and the lines it reads, so a host
+  that moved the cursor some other way is not known to it.
+* **A6.1, on the Screen (T15).** The `Screen` test also draws the review's
+  failing input, `Start(24)`, `HandleLine("4")`, `Ask(24)` (`"5"` for the
+  permission card), on `decision()` with details and on `permission()`, raw
+  and `Cooked` at 24, 60 and 100 cells: the screen's rows are the rows
+  written, with the field's prompt on its own row, none wrapped, and the
+  cursor at the end of the new prompt.
+* **N2, a word of spaces (A5.2 amended).** A5.2 said a word of spaces "is
+  not the empty string and is not treated as one". The owner's ruling,
+  "spaces count as empty, within your ruling", reverses it: a catalogue word
+  that is only spaces (or tabs, or any white space) counts as empty, exactly
+  as the empty string does under A5.2. The prompt leaves it out, never shows
+  ", ,", and a line never acts as it; its English default does not stand in
+  for it. A5.2's reason, that a line is trimmed so such a word can never be
+  typed, holds, and is why the prompt, not the word, shows the difference:
+  the prompt used to re-flow the spaces away and show ", ,".
+* **N3, the comment.** `card/options.go`'s `Option` comment said each
+  option's comment says whether a `Typed` acts on it; only
+  `WithInputNotEchoed` does. The smaller true change is to point at the one
+  list: the `Typed` type comment names the options it acts on and says the
+  others, which belong to a screen, it ignores. The `Option` comment says so.
+  A comment only; no row.
+* **N4, a wide catalogue (T16).** T16's "every row fits the width" held for
+  ASCII catalogues. A catalogue whose prompt ends in a wide glyph and a space
+  (the prompt `回答 (%s)： `) at a width of 2 wrote a row of 3 cells: the
+  wide glyph filled the row and the space was appended after it. The space
+  the prompt ended in is written only where a cell is left for it on the last
+  row: when the row's width is less than the width (a width of 0 or less
+  wraps nothing, so it always is). At a width of 1 the last row is a cell
+  wide and the space is not written, as T16 already says; the new rule
+  includes that case. A glyph wider than the width cannot be split, so a
+  catalogue with wide text is held to widths of 2 or more.
+
+#### Rows amended
+
+| Row | Amended outcome | Test | Plant |
+| :--- | :--- | :--- | :--- |
+| T13 | `Ask` on a started `Typed` writes the card and the prompt again, at the width given, closes an open field, and writes `\n` first when the last write left a prompt open and no line has been read since; after a line read, it writes no break; nothing before `Start` or once done (A6.1) | `TestTyped/ask` | PT13, PT13b and PT13c as before; PT13d: no break written when a prompt is open; PT13e: the memory not cleared by a line read |
+| T15 | adds the failing input of N1, `Start(24)`, `HandleLine("4")`, `Ask(24)`: the rows are the rows written, the field's prompt on its own row, none wrapped, raw and `Cooked`, at 24, 60 and 100 (A6.1) | `TestTyped/screen` | PT15 as before; PT15b: a carriage return written in place of the break |
+| T16 | adds a catalogue whose prompt is wide text with a wide glyph before the closing space, at widths 2 to 40: every row fits, the space written only where a cell is left (N4) | `TestTyped/fits` | PT16, PT16b, PT16c as before; PT16d: the space written whenever the width is not 1 |
+| T19 | a catalogue word that is only spaces counts as empty: not named in the prompt, not a word, its English default not a word; the other words and the numbers act (A5.2 amended, N2) | `TestTyped/empty_word` | PT19, PT19b as before; PT19c: a word of spaces counted as a word |
+
+#### Recount
+
+Rows: 147. Decided 141. Out of scope 6 (X1 to X6). Open 0. No row added;
+T13, T15, T16 and T19 amended.
+
+#### Follow-ups, not rows
+
+* A5.2's sentence about a word of spaces is superseded; its text is left as
+  written, as the other amendments' are.
+* The delta review's other notes (the widened own-test lists of ten plants,
+  `docs/README.md`'s status line) are not A6's; the status line is a
+  follow-up for the phase that closes P5.

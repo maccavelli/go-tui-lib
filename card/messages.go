@@ -46,6 +46,25 @@ const (
 	MsgEcho msgcat.MessageID = "card.echo"
 	// MsgCanceled is the echo of a card canceled.
 	MsgCanceled msgcat.MessageID = "card.canceled"
+	// MsgTypedPrompt is the prompt Typed asks the choice with: it takes the
+	// numbers that pick and the words that act, such as "1-4, ?, skip".
+	MsgTypedPrompt msgcat.MessageID = "card.typed-prompt"
+	// MsgTypedNotAnswer is what Typed writes for a line that is not an
+	// answer.
+	MsgTypedNotAnswer msgcat.MessageID = "card.typed-not-answer"
+	// MsgTypedNoDetails is what Typed writes for ? when the card has no
+	// details.
+	MsgTypedNoDetails msgcat.MessageID = "card.typed-no-details"
+	// MsgTypedNext is the word that asks Typed's host for the next prompt. A
+	// catalogue that maps it, MsgTypedPrevious or MsgTypedSkip to the empty
+	// string leaves that word out: it is not named in the prompt and does not
+	// act, and its English default does not stand in for it.
+	MsgTypedNext msgcat.MessageID = "card.typed-next"
+	// MsgTypedPrevious is the word that asks Typed's host for the previous
+	// prompt.
+	MsgTypedPrevious msgcat.MessageID = "card.typed-previous"
+	// MsgTypedSkip is the word that leaves a prompt unanswered in Typed.
+	MsgTypedSkip msgcat.MessageID = "card.typed-skip"
 )
 
 // Messages is the card's words in English, its defaults, by ID: where a
@@ -68,5 +87,11 @@ func Messages() msgcat.Table {
 		MsgHintBack:       "esc back",
 		MsgEcho:           "%[1]s: %[2]s",
 		MsgCanceled:       "cancel",
+		MsgTypedPrompt:    "answer (%s): ",
+		MsgTypedNotAnswer: "not an answer",
+		MsgTypedNoDetails: "no details",
+		MsgTypedNext:      "next",
+		MsgTypedPrevious:  "prev",
+		MsgTypedSkip:      "skip",
 	}
 }

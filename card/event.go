@@ -18,10 +18,14 @@ const (
 	CardNext
 	// CardPrevious asks the host for the previous prompt, as CardNext does.
 	CardPrevious
-	// CardSkip says the person left the prompt unanswered with Esc. The
-	// card stays live, unchanged; what follows is the host's.
+	// CardSkip says the person left the prompt unanswered: with Esc on a
+	// Card, with the catalogue's word for skip on a Typed. The card stays
+	// live, unchanged; what follows is the host's.
 	CardSkip
-	// CardDetails says the details were shown or hidden: Shown tells which.
+	// CardDetails says the details were shown or hidden: Shown tells which. A
+	// Typed sends it, with Shown true, for each "?" that writes the details,
+	// before the CardWrite that carries them; it cannot hide them, and sends
+	// none for a card with no details.
 	CardDetails
 )
 

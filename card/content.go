@@ -11,11 +11,11 @@ import (
 // pkgName is the package's name, as its enums' errors give it.
 const pkgName = "card"
 
-// ErrContent is wrapped by what NewCard returns (and Update will, when the
-// engine is built) for content no person could answer: no choices, two
-// layouts, an offer with no ID or no label, a duplicate ID, two recommended
-// offers, a Default that names no offer, or a grid of the wrong shape. Test
-// for it with errors.Is.
+// ErrContent is wrapped by what NewCard, NewTyped and Update return for
+// content no person could answer: no choices, two layouts, an offer with no ID
+// or no label, a duplicate ID, two recommended offers, a Default that names
+// no offer, or a grid of the wrong shape; and by what Finish returns for an
+// ID or text no offer takes. Test for it with errors.Is.
 var ErrContent = errors.New("card: invalid content")
 
 // Field says whether choosing an offer opens a one-line text field.

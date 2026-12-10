@@ -1,0 +1,17 @@
+ 21|Permission · 1 of 4 ·
+ 14|minion · tests
+ 11|Run command
+ 24|git diff --cached --stat
+ 15|1  Allow · once
+ 18|2  Allow · session
+ 18|3  Allow · project
+ 21|4  Allow · everywhere
+ 16|5  Reject · once
+ 19|6  Reject · session
+ 19|7  Reject · project
+ 22|8  Reject · everywhere
+ 24|“Always” saves: git diff
+  1|*
+ 21|9  Approve all 4 once
+ 18|answer (1-9, next,
+ 13|prev, skip): 

@@ -786,6 +786,12 @@ func TestCardCatalog(t *testing.T) {
 		MsgHintBack:       "esc retour",
 		MsgEcho:           "%[1]s - %[2]s",
 		MsgCanceled:       "annule",
+		MsgTypedPrompt:    "choix (%s) : ",
+		MsgTypedNotAnswer: "pas un choix",
+		MsgTypedNoDetails: "pas de details",
+		MsgTypedNext:      "suivant",
+		MsgTypedPrevious:  "precedent",
+		MsgTypedSkip:      "passer",
 	}
 	if err := msgcat.Check(Messages(), table); err != nil {
 		t.Fatalf("the test's table: %v", err)
@@ -820,6 +826,41 @@ func TestCardCatalog(t *testing.T) {
 	openField(p, 5, "")
 	if out := text(p, 200); !strings.Contains(out, "pourquoi? ") {
 		t.Errorf("A8: the optional prompt: %s", out)
+	}
+	// The words of Typed are the catalogue's too, and none of the English
+	// defaults is written under it.
+	withDetails := decision()
+	withDetails.Details = []string{"d1"}
+	full := "choix (1-4, ?, suivant, precedent, passer) : "
+	r := newTypedRun(t, withDetails, 200, WithCatalog(table))
+	if !strings.HasSuffix(r.out.String(), full) {
+		t.Errorf("A8: Typed's prompt is not the catalogue's: %q", r.out.String())
+	}
+	if w := r.line("zzz"); w != "pas un choix\n"+full {
+		t.Errorf("A8: Typed's not an answer: %q", w)
+	}
+	typed := r.out.String()
+	n := newTypedRun(t, decision(), 200, WithCatalog(table))
+	if w := n.line("?"); w != "pas de details\nchoix (1-4, suivant, precedent, passer) : " {
+		t.Errorf("A8: Typed's no details: %q", w)
+	}
+	for line, kind := range map[string]CardEventKind{"suivant": CardNext, "precedent": CardPrevious, "passer": CardSkip} {
+		n.kinds = nil
+		n.line(line)
+		if len(n.kinds) != 1 || n.kinds[0] != kind {
+			t.Errorf("A8: Typed's word %q gave %v, want %v", line, n.kinds, kind)
+		}
+	}
+	typed += n.out.String()
+	o := newTypedRun(t, permission(), 200, WithCatalog(table))
+	if w := o.line("5"); w != "pourquoi? " {
+		t.Errorf("A8: Typed's optional prompt: %q", w)
+	}
+	typed += o.out.String()
+	for _, def := range []string{"not an answer", "answer (", "no details", "next", "prev", "skip", "enter to skip", "recommended"} {
+		if strings.Contains(typed, def) {
+			t.Errorf("A8: the default %q is written by Typed under a catalogue: %s", def, typed)
+		}
 	}
 	// A catalogue's text is cleaned.
 	dirty := msgcat.Table{MsgHintSkip: "\x1b[31mesc passer\a"}

@@ -1,0 +1,7 @@
+ 34|Decision - 1 of 4 - minion · tests
+ 35|Which format should the report use?
+ 18|1  Use a JSON file
+ 38|2  Use a Markdown file (* recommended)
+ 18|3  Use a YAML file
+  9|4  Other…
+ 32|answer (1-4, next, prev, skip): 
