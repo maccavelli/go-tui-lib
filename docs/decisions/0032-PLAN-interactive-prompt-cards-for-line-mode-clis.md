@@ -1691,3 +1691,7 @@ approved was touched, and no `docs/README.md` row changes (no new record).
   (2026-12-10): APPROVE, no blocking answer. Its three wording follow-ups
   (PT15b's row text, T15's fixtures in A6.1, and this log's name) were fixed in
   the records before the commit.
+
+* 2026-12-11 pointer: the `card` package from Phase 6 has failed CI `make
+  modernize` since `14e6568`; fixed under
+  `0033-PLAN-raise-go-line-to-1-27-5.md` (deviation of 2026-12-11).

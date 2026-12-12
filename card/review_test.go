@@ -127,7 +127,7 @@ func layoutSgrWrap(t *testing.T) {
 		if !strings.Contains(out, "\x1b]8;;https://e.com/a b\a") {
 			t.Fatalf("S6: the probe's link was not kept, so it proves nothing: %q", out)
 		}
-		for _, r := range strings.Split(out, "\n") {
+		for r := range strings.SplitSeq(out, "\n") {
 			rest := seqs.ReplaceAllString(r, "")
 			if strings.Contains(rest, "\x1b") || strings.Contains(rest, "[3") || strings.Contains(rest, "0m") || strings.Contains(rest, "8;;") {
 				t.Errorf("S6: width %d: a sequence is split in the row %q", w, r)

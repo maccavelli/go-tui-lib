@@ -525,7 +525,7 @@ func borderFree(t *testing.T, out string, g glyph.Set) {
 		}
 		return
 	}
-	for _, row := range strings.Split(out, "\n") {
+	for row := range strings.SplitSeq(out, "\n") {
 		trim := strings.TrimSpace(row)
 		if trim != "" && (strings.Trim(trim, "+-=| ") == "" || strings.HasPrefix(trim, "|") || strings.HasSuffix(trim, "|")) {
 			t.Errorf("A7: a border row %q in\n%s", row, out)
@@ -637,7 +637,7 @@ func typedScreen(t *testing.T) {
 				scr.Cooked = cooked
 				feedScreen(t, scr, r.out.String())
 				var want []string
-				for _, row := range strings.Split(r.out.String(), "\n") {
+				for row := range strings.SplitSeq(r.out.String(), "\n") {
 					want = append(want, strings.TrimRight(row, " "))
 				}
 				wantText := strings.TrimRight(strings.Join(want, "\n"), "\n") + "\n"

@@ -245,7 +245,7 @@ func (k *Card) detail(s string, diff bool) []string {
 	r := safetext.Strict()
 	r.Escape = true
 	var out []string
-	for _, l := range strings.Split(safetext.Clean(s, r), "\n") {
+	for l := range strings.SplitSeq(safetext.Clean(s, r), "\n") {
 		out = append(out, k.expandTabs(l))
 	}
 	return out

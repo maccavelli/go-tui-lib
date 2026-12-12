@@ -301,3 +301,30 @@ tagged.
   old version. `make go-pin-check`, `--docs` (by path), `check_ci_filters.py`,
   `actionlint`, `make check-records`, `make markdownlint` and `py_compile
   scripts/*.py` exit 0.
+* **Deviation, 2026-12-11 (CI `modernize` failure folded in).** CI run
+  48913191388 on `ab8bda8` failed in the `gates` job, step "vet, gofmt, tidy,
+  modernize, lint": `make modernize` (`Makefile:81`, `go fix -diff`) printed
+  rewrites in the `card` package and ended "go fix has suggestions for module .,
+  GOOS=windows", exit 2. It predates this record: CI has failed at that step
+  since `14e6568` (2026-12-09; runs 48224018592, 48321436459, 48570216438), the
+  `card` package from `0032-PLAN-interactive-prompt-cards-for-line-mode-clis.md`
+  Phase 6; the tests passed on all three OSes. It blocks this record's CI-green
+  exit. The owner, 2026-12-11: "Fold it into 0033". Reproduced first: `make
+  modernize` on this macOS machine exit 2, the same four files for each of
+  linux, darwin and windows. Applied with `go fix ./...` per GOOS (the same
+  analyzers as the target's `-diff`); only the four named files changed:
+  `card/card.go` (`strings.Split` loop to `strings.SplitSeq`), `card/glyphs.go`
+  (`NumField`/`Field(i)` loop to `v.Fields()`), `card/review_test.go` and
+  `card/typed_test.go` (`strings.Split` loops to `strings.SplitSeq`, three
+  sites); 6 insertions, 6 deletions. After: `make modernize` exit 0 (all three
+  GOOS), `gofmt -l .` empty, `make lint` exit 0, `go test -count=1 ./...` exit 0
+  under `run-heavy`, `go test -race -count=1 ./...` through `run-on-host --need
+  linux --race` exit 0 (48 packages ok), and `run-heavy -- make release-check`
+  on this macOS machine exit 0 ("543 file(s) clean in 1 module(s) (gofmt,
+  golangci-lint, go vet, go test, go mod tidy, govulncheck, apicheck,
+  examples)"). The macOS race run was not repeated: the change is
+  behaviour-preserving and the PLAN's earlier macOS race run passed. The
+  coordinator then ran it on the changed tree, 2026-12-11: `run-heavy --
+  go test -race -count=1 ./...` (`GOWORK=off`) on this macOS machine, status 0,
+  149 s, 48 packages `ok`, no `FAIL` and no data race. Phase 3 step 5 is met
+  on both hosts.

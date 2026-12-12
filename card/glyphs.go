@@ -28,8 +28,8 @@ func fillGlyphs(g glyph.Set) glyph.Set {
 func allASCII(v reflect.Value) bool {
 	switch v.Kind() {
 	case reflect.Struct:
-		for i := range v.NumField() {
-			if !allASCII(v.Field(i)) {
+		for _, field := range v.Fields() {
+			if !allASCII(field) {
 				return false
 			}
 		}
