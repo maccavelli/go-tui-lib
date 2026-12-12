@@ -81,7 +81,7 @@ it was when they were written
 | 0032 | MADR | [Give a line-mode CLI interactive prompt cards: a list card and a grid card with a highlight cursor, inline text fields and a typed fallback, in a new Charm-free `card` package beside `ask`](decisions/0032-MADR-interactive-prompt-cards-for-line-mode-clis.md) | accepted 2026-12-08; A1 and A2 accepted; Q1, Q2 ruled |
 | 0032 | PLAN | [Implement interactive prompt cards for line-mode CLIs: the `card` package, its glyphs, its typed form and its release](decisions/0032-PLAN-interactive-prompt-cards-for-line-mode-clis.md) | in-progress (approved 2026-12-08; P0 done) |
 | 0033 | MADR | [Raise the `go` line to 1.27.5, with no `toolchain` line, for the 2026-12-11 security release](decisions/0033-MADR-raise-go-line-to-1-27-5.md) | accepted; S17 ruled (no tag now); no open rows |
-| 0033 | PLAN | [Implement the `go 1.27.5` move: the pins, the statements, the gates and CI as the last check](decisions/0033-PLAN-raise-go-line-to-1-27-5.md) | in-progress (2026-12-11; built and gated, awaiting the owner's commit and push) |
+| 0033 | PLAN | [Implement the `go 1.27.5` move: the pins, the statements, the gates and CI as the last check](decisions/0033-PLAN-raise-go-line-to-1-27-5.md) | complete (2026-12-11; `ab8bda8` and the modernize fix `31b4ab2a`; CI green on `31b4ab2a`; no tag) |
 
 ## I want to…
 

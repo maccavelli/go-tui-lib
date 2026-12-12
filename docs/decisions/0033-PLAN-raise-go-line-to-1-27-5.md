@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: complete
 date: 2026-12-11
 associated-madr: "0033-MADR-raise-go-line-to-1-27-5.md"
 ---
@@ -328,3 +328,12 @@ tagged.
   go test -race -count=1 ./...` (`GOWORK=off`) on this macOS machine, status 0,
   149 s, 48 packages `ok`, no `FAIL` and no data race. Phase 3 step 5 is met
   on both hosts.
+* **CI on the owner's push, 2026-12-11.** The owner committed the modernize
+  fix as `31b4ab2a` and pushed it. CI run 48921225341 on `31b4ab2a` ended
+  `success`: `modules`, `test` on `ubuntu-24.04`, `macos-15` and
+  `windows-2025`, and `gates` passed; each setup step printed "Successfully
+  set up Go version 1.27.5"; `gates`' govulncheck printed "No vulnerabilities
+  found."; its "go pins" step printed `check_go_pin_test: 73 passed, 0 failed`
+  and `check-go-pin: 0 finding(s)`. The first CI run on `ab8bda8` (48913191388)
+  had failed only `gates`' modernize step, the failure since `14e6568` fixed
+  above. Every exit criterion is met; this PLAN is `complete`. No tag (S17).
