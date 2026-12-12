@@ -193,6 +193,13 @@ jobs:
           python3 scripts/check_records_test.py
           python3 scripts/check_disclosure_test.py
           make markdownlint check-records docs-check disclosure-check
+      # The Go version pins agree and no toolchain line exists; pins only,
+      # no prose (docs/decisions/0033-MADR-raise-go-line-to-1-27-5.md S24).
+      - name: go pins
+        shell: bash
+        run: |
+          python3 scripts/check_go_pin_test.py
+          make go-pin-check
       # Scripts and workflows are checked as the pre-add gate and the
       # records require (go-selfupdate-lib docs/decisions/0003-MADR-remediate-debugging-pass-findings.md D9);
       # markdownlint moved to the documents step (0022-PLAN Phase 1).

@@ -22,7 +22,7 @@ PYTHON ?= python3
 # (docs/decisions/0022-PLAN-align-docs-ci-and-disclosure-gates.md Phase 1).
 MARKDOWNLINT ?= npx --yes markdownlint-cli2@0.23.2
 
-.PHONY: all help test test-sum fmt vet lint modernize tidy tidy-check vuln fuzz apicheck examples markdownlint check-records docs-check disclosure-check pre-add-check release-check
+.PHONY: all help test test-sum fmt vet lint modernize tidy tidy-check vuln fuzz apicheck examples markdownlint check-records go-pin-check docs-check disclosure-check pre-add-check release-check
 
 all: help
 
@@ -125,6 +125,12 @@ markdownlint: ## Lints the Markdown with the pinned markdownlint-cli2
 
 check-records: ## Checks the records' names, pairs and index, and every relative link in the Markdown
 	@$(PYTHON) ./scripts/check_records.py
+
+# The Go version pins agree: go.mod, go.work, xterm.mod, go.mod.tmpl, no
+# toolchain line, and every workflow reads go.work; pins only, no prose
+# (docs/decisions/0033-MADR-raise-go-line-to-1-27-5.md S24).
+go-pin-check: ## Fails when the Go version pins disagree or a toolchain line exists
+	@$(PYTHON) ./scripts/check_go_pin.py
 
 # The checks that read the documents: the guides' excerpts, against the
 # regions they name, and the defaults guide, against the API.

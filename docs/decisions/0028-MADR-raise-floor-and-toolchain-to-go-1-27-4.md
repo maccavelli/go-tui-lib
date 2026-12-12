@@ -309,6 +309,15 @@ owner's word; the item on `setup-go` by A1's CI quotes. The execution
 record is in
 [0028-PLAN-raise-floor-and-toolchain-to-go-1-27-4.md](0028-PLAN-raise-floor-and-toolchain-to-go-1-27-4.md).
 
+### A3 (2026-12-11): the number moves again
+
+*Status: accepted (2026-12-11).* The `go` line moved from 1.27.4 to 1.27.5,
+in the same form (a `go` line, no `toolchain` line), for the security
+release of 2026-12-11. That record is
+[0033-MADR-raise-go-line-to-1-27-5.md](0033-MADR-raise-go-line-to-1-27-5.md);
+it amends this one and supersedes nothing. Nothing above is rewritten:
+`v2.12.1` still declares `go 1.27.4`, and no tag carries 1.27.5 yet.
+
 ### Links
 
 * [GO-2026-6859](https://pkg.go.dev/vuln/GO-2026-6859).
